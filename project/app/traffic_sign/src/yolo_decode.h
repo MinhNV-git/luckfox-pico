@@ -33,7 +33,8 @@ const float *yolov5_default_anchors(int stride);
 
 Letterbox make_letterbox(int src_w, int src_h, int dst_w, int dst_h);
 
-// Appends boxes over the threshold. The export must include the sigmoid.
+// Appends one box per class over the threshold, so nms() also sees the runner-up
+// classes of a cell. The export must include the sigmoid.
 void decode_head(const YoloHead &head, float conf_threshold, std::vector<Detection> &out);
 
 // Non-maximum suppression over all classes, best score first: one place in the

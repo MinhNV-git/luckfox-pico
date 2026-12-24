@@ -37,6 +37,14 @@ int main() {
 	CHECK(d[0].cls == 1 && near(d[0].score, 0.72f, 0.01f));
 	CHECK(near((d[0].x1 + d[0].x2) / 2, 72, 0.5f) && near((d[0].y1 + d[0].y2) / 2, 56, 0.5f));
 	CHECK(near(d[0].x2 - d[0].x1, 62, 0.5f) && near(d[0].y2 - d[0].y1, 45, 0.5f));
+	// both classes of the cell are decoded, and a close runner-up makes it unsure
+	std::vector<Detection> two;
+	decode_head(h, 0.05f, two);
+	CHECK(two.size() == 2 && nms(two, 0.45f, 0.1f, 10).size() == 1);
+	p[5] = q(0.79f);
+	two.clear();
+	decode_head(h, 0.4f, two);
+	CHECK(two.size() == 2 && nms(two, 0.45f, 0.1f, 10).empty());
 	map_to_frame(d, lb, 640, 480);
 	CHECK(near((d[0].x1 + d[0].x2) / 2, 144, 1) && d[0].y1 == 0 && near(d[0].y2, 77, 1)); // top is clipped
 

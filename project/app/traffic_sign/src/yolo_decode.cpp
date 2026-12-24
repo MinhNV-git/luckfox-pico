@@ -48,16 +48,18 @@ void decode_head(const YoloHead &h, float conf_threshold, std::vector<Detection>
 				const float obj = f(p[4]);
 				if (obj < conf_threshold)
 					continue;
-				const int cls = std::max_element(p + 5, p + 5 + classes) - (p + 5);
-				const float score = obj * f(p[5 + cls]);
-				if (score < conf_threshold)
+				if (obj * f(*std::max_element(p + 5, p + 5 + classes)) < conf_threshold)
 					continue;
 				const float cx = (f(p[0]) * 2.f - 0.5f + gx) * h.stride;
 				const float cy = (f(p[1]) * 2.f - 0.5f + gy) * h.stride;
 				const float sw = f(p[2]) * 2.f, sh = f(p[3]) * 2.f;
 				const float w = sw * sw * h.anchors[a * 2];
 				const float hh = sh * sh * h.anchors[a * 2 + 1];
-				out.push_back({cls, score, cx - w / 2, cy - hh / 2, cx + w / 2, cy + hh / 2});
+				for (int cls = 0; cls < classes; cls++) {
+					const float score = obj * f(p[5 + cls]);
+					if (score >= conf_threshold)
+						out.push_back({cls, score, cx - w / 2, cy - hh / 2, cx + w / 2, cy + hh / 2});
+				}
 			}
 		}
 	}

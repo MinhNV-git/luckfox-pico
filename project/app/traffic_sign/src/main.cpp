@@ -177,7 +177,7 @@ public:
 		std::vector<Detection> d;
 		// also decode runner-ups just below the threshold, for the margin check
 		for (const auto &hd : heads_)
-			decode_head(hd, conf - margin, d);
+			decode_head(hd, std::max(conf - margin, 0.05f), d);
 		d = nms(std::move(d), iou, margin, 20);
 		d.erase(std::remove_if(d.begin(), d.end(),
 		                       [conf](const Detection &x) { return x.score < conf; }),
@@ -318,12 +318,21 @@ int main(int argc, char **argv) {
 		case 'l': label_path = optarg; break;
 		case 'a': iq_dir = optarg; break;
 		case 's':
-			if (sscanf(optarg, "%dx%d", &cam_w, &cam_h) != 2) {
+			if (sscanf(optarg, "%dx%d", &cam_w, &cam_h) != 2 || cam_w <= 0 || cam_h <= 0 ||
+			    cam_w % 2 || cam_h % 2) {
+				fprintf(stderr, "-s needs a positive, even WxH\n");
 				usage(argv[0]);
 				return 2;
 			}
 			break;
-		case 'c': conf = atof(optarg); break;
+		case 'c':
+			conf = atof(optarg);
+			if (!(conf > 0 && conf <= 1)) {
+				fprintf(stderr, "-c needs a number over 0 and up to 1\n");
+				usage(argv[0]);
+				return 2;
+			}
+			break;
 		case 'n': max_frames = atoi(optarg); break;
 		case 'd': dump = optarg; break;
 		case 'r': rot180 = true; break;
