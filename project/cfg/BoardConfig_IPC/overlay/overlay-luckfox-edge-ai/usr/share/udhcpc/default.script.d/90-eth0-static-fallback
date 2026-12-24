@@ -1,0 +1,10 @@
+#!/bin/sh
+# Without a DHCP server (board plugged straight into a PC) keep a fixed
+# link-local address on eth0. A DHCP lease replaces it.
+[ "$interface" = "eth0" ] || exit 0
+
+case "$1" in
+deconfig | leasefail | nak)
+	ifconfig eth0 169.254.65.100 netmask 255.255.0.0
+	;;
+esac
