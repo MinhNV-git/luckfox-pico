@@ -1,0 +1,11 @@
+P.102 Cấm đi ngược chiều
+P.127 Tốc độ tối đa cho phép
+P.130 Cấm dừng xe và đỗ xe
+P.131a Cấm đỗ xe
+P.123b Cấm rẽ phải
+P.103c Cấm xe ô tô rẽ trái
+P.124a Cấm quay đầu xe
+R.302a Hướng phải đi vòng chướng ngại vật
+W.224 Đường người đi bộ cắt ngang
+W.207b Giao nhau với đường không ưu tiên
+W.245a Đi chậm

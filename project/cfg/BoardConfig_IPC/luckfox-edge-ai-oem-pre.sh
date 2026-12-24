@@ -25,7 +25,7 @@ function keep_only() {
 }
 
 # rkipc stays as the camera preview until the application replaces it.
-keep_only $OEM/bin rkipc RkLunch.sh RkLunch-stop.sh dumpsys simple_vi_get_frame_rkaiq
+keep_only $OEM/bin traffic_sign rkipc RkLunch.sh RkLunch-stop.sh dumpsys simple_vi_get_frame_rkaiq
 
 keep_only $OEM/lib \
 	librknnmrt.so librga.so librve.so libivs.so librockiva.so \
@@ -41,7 +41,7 @@ keep_only $OEM/ko \
 	rk_dvbm.ko rga3.ko mpp_vcodec.ko rknpu.ko rockit.ko rve.ko
 sed -i '/insmod_wifi.sh/d' $OEM/ko/insmod_ko.sh
 
-keep_only $OEM/share iqfiles rkipc-mis5001-300w.ini image.bmp simsun_en.ttf
+keep_only $OEM/share traffic_sign iqfiles rkipc-mis5001-300w.ini image.bmp simsun_en.ttf
 
 # Preview: main stream only. No motion detection, JPEG, sub stream or OSD.
 sed -i -E 's/^(enable_ivs|enable_jpeg|enable_venc_1|enable_osd) = 1/\1 = 0/' \

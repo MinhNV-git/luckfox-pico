@@ -1,0 +1,70 @@
+// Host test: make -C project/app/traffic_sign test
+#include "../src/yolo_decode.h"
+
+#include <cmath>
+#include <cstdio>
+
+static int failed = 0;
+#define CHECK(c) \
+	do { \
+		if (!(c)) { \
+			printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #c); \
+			failed++; \
+		} \
+	} while (0)
+static bool near(float a, float b, float e) { return std::fabs(a - b) <= e; }
+
+int main() {
+	// 640x480 into 320x320: 320x240 with 40 px bars
+	Letterbox lb = make_letterbox(640, 480, 320, 320);
+	CHECK(lb.w == 320 && lb.h == 240 && lb.pad_x == 0 && lb.pad_y == 40);
+
+	// 2 classes, padded rows, one box in cell (4,3), anchor 1, stride 16
+	const int ch = 3 * 7, g = 20, row = g * ch + 12;
+	std::vector<int8_t> t(row * g, -128);
+	const float scale = 1 / 256.f;
+	const auto q = [&](float v) { return (int8_t)std::lround(v / scale - 128); };
+	int8_t *p = &t[3 * row + 4 * ch + 7];
+	p[0] = p[1] = q(0.5f); // centre of the cell
+	p[2] = p[3] = q(0.5f); // exactly the anchor size
+	p[4] = q(0.9f);
+	p[5] = q(0.1f);
+	p[6] = q(0.8f);
+	YoloHead h{t.data(), g, g, ch, row, -128, scale, 16, yolov5_default_anchors(16)};
+	std::vector<Detection> d;
+	decode_head(h, 0.4f, d);
+	CHECK(d.size() == 1);
+	CHECK(d[0].cls == 1 && near(d[0].score, 0.72f, 0.01f));
+	CHECK(near((d[0].x1 + d[0].x2) / 2, 72, 0.5f) && near((d[0].y1 + d[0].y2) / 2, 56, 0.5f));
+	CHECK(near(d[0].x2 - d[0].x1, 62, 0.5f) && near(d[0].y2 - d[0].y1, 45, 0.5f));
+	map_to_frame(d, lb, 640, 480);
+	CHECK(near((d[0].x1 + d[0].x2) / 2, 144, 1) && d[0].y1 == 0 && near(d[0].y2, 77, 1)); // top is clipped
+
+	// overlaps suppressed across classes, distant box kept
+	auto n = nms({{0, .6f, 0, 0, 10, 10}, {0, .9f, 1, 1, 11, 11}, {1, .5f, 0, 0, 10, 10}, {0, .4f, 50, 50, 60, 60}},
+	             0.45f, 0.1f, 10);
+	CHECK(n.size() == 2 && n[0].cls == 0 && near(n[0].score, .9f, 1e-6f) && near(n[1].score, .4f, 1e-6f));
+	// two classes about equally likely in one place: neither is reported
+	n = nms({{0, .50f, 0, 0, 10, 10}, {1, .43f, 0, 0, 10, 10}, {2, .4f, 50, 50, 60, 60}}, 0.45f, 0.1f, 10);
+	CHECK(n.size() == 1 && n[0].cls == 2);
+	// close scores of the same class are not a conflict
+	n = nms({{0, .50f, 0, 0, 10, 10}, {0, .49f, 0, 0, 10, 10}}, 0.45f, 0.1f, 10);
+	CHECK(n.size() == 1);
+
+	// announced once after 3 of 5 frames, again only after a full gap
+	SignFilter f(2, 5, 3);
+	const std::vector<Detection> seen{{1, .8f, 0, 0, 1, 1}}, none;
+	CHECK(f.update(seen).empty());
+	CHECK(f.update(none).empty());
+	CHECK(f.update(seen).empty());
+	CHECK(f.update(seen).size() == 1);
+	CHECK(f.update(seen).empty());
+	for (int i = 0; i < 5; i++)
+		f.update(none);
+	f.update(seen);
+	f.update(seen);
+	CHECK(f.update(seen).size() == 1);
+
+	puts(failed ? "FAILED" : "OK");
+	return failed != 0;
+}
