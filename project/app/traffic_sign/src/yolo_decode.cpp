@@ -98,6 +98,14 @@ std::vector<Detection> nms(std::vector<Detection> dets, float iou_threshold, flo
 	return keep;
 }
 
+void drop_small(std::vector<Detection> &dets, float min_size) {
+	dets.erase(std::remove_if(dets.begin(), dets.end(),
+	                          [min_size](const Detection &d) {
+		                          return std::max(d.x2 - d.x1, d.y2 - d.y1) < min_size;
+	                          }),
+	           dets.end());
+}
+
 void map_to_frame(std::vector<Detection> &dets, const Letterbox &lb, int src_w, int src_h) {
 	const auto clamp = [](float v, float hi) { return std::max(0.f, std::min(v, hi)); };
 	for (auto &d : dets) {

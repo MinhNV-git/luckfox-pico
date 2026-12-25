@@ -48,6 +48,13 @@ int main() {
 	map_to_frame(d, lb, 640, 480);
 	CHECK(near((d[0].x1 + d[0].x2) / 2, 144, 1) && d[0].y1 == 0 && near(d[0].y2, 77, 1)); // top is clipped
 
+	// too small to tell look-alikes apart: the longer side counts
+	std::vector<Detection> sizes{{0, .9f, 0, 0, 27, 20}, {1, .9f, 0, 0, 10, 28}};
+	drop_small(sizes, 28);
+	CHECK(sizes.size() == 1 && sizes[0].cls == 1);
+	drop_small(sizes, 0);
+	CHECK(sizes.size() == 1);
+
 	// overlaps suppressed across classes, distant box kept
 	auto n = nms({{0, .6f, 0, 0, 10, 10}, {0, .9f, 1, 1, 11, 11}, {1, .5f, 0, 0, 10, 10}, {0, .4f, 50, 50, 60, 60}},
 	             0.45f, 0.1f, 10);

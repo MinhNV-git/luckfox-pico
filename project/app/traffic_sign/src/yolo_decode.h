@@ -43,6 +43,10 @@ void decode_head(const YoloHead &head, float conf_threshold, std::vector<Detecti
 std::vector<Detection> nms(std::vector<Detection> dets, float iou_threshold, float margin,
                            size_t max_dets);
 
+// Drops boxes whose longer side is under `min_size` model pixels. The model still
+// finds signs that small, but mixes up those that look alike.
+void drop_small(std::vector<Detection> &dets, float min_size);
+
 void map_to_frame(std::vector<Detection> &dets, const Letterbox &lb, int src_w, int src_h);
 
 // Reports a sign once it was seen in `need` of the last `window` frames, and

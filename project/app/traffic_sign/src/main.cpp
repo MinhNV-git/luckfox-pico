@@ -214,8 +214,14 @@ private:
 	std::vector<YoloHead> heads_;
 };
 
-// Colour conversion, resize, optional 180 degree turn, into the padded input.
-static bool preprocess(const VIDEO_FRAME_S &f, const Model &m, const Letterbox &lb, bool rot180) {
+// A part of the upright camera picture.
+struct View {
+	int x, y, w, h;
+};
+
+// Colour conversion, crop, resize, optional 180 degree turn, into the padded input.
+static bool preprocess(const VIDEO_FRAME_S &f, const Model &m, const View &v,
+                       const Letterbox &lb, bool rot180) {
 	const int src_size = f.u32VirWidth * f.u32VirHeight * 3 / 2;
 	rga_buffer_handle_t sh = importbuffer_fd(RK_MPI_MB_Handle2Fd(f.pMbBlk), src_size);
 	rga_buffer_handle_t dh = importbuffer_fd(m.in->fd, m.in->size);
@@ -227,7 +233,9 @@ static bool preprocess(const VIDEO_FRAME_S &f, const Model &m, const Letterbox &
 		    wrapbuffer_handle(dh, m.w, m.h, RK_FORMAT_RGB_888, m.w_stride, m.h);
 		rga_buffer_t pat;
 		memset(&pat, 0, sizeof(pat));
-		im_rect sr = {0, 0, (int)f.u32Width, (int)f.u32Height};
+		// the turn happens after the crop, so look for the view in the turned frame
+		im_rect sr = {rot180 ? (int)f.u32Width - v.x - v.w : v.x,
+		              rot180 ? (int)f.u32Height - v.y - v.h : v.y, v.w, v.h};
 		im_rect dr = {lb.pad_x, lb.pad_y, lb.w, lb.h}, pr = {0, 0, 0, 0};
 		st = improcess(src, dst, pat, sr, dr, pr, IM_SYNC | (rot180 ? IM_HAL_TRANSFORM_ROT_180 : 0));
 		if (st != IM_STATUS_SUCCESS)
@@ -295,7 +303,11 @@ static void usage(const char *name) {
 	        "  -m FILE  model (default /oem/usr/share/traffic_sign/signs.rknn)\n"
 	        "  -l FILE  one label per line (default labels.txt next to the default model)\n"
 	        "  -a DIR   camera tuning files (default /oem/usr/share/iqfiles)\n"
-	        "  -s WxH   camera frame size (default 640x480)\n"
+	        "  -s WxH   camera frame size (default 1440x1080)\n"
+	        "  -z N,X,Y every second frame enlarges the part from X,Y on that is N times smaller\n"
+	        "           than the frame, to read signs from further away (default 3 and the\n"
+	        "           roadside on the right), -z off for never\n"
+	        "  -p N     ignore signs smaller than N pixels in the model input (default 28, 0 for all)\n"
 	        "  -c CONF  score threshold (default 0.4)\n"
 	        "  -r       turn the picture by 180 degrees\n"
 	        "  -n N     stop after N frames\n"
@@ -309,10 +321,11 @@ int main(int argc, char **argv) {
 	const char *model_path = "/oem/usr/share/traffic_sign/signs.rknn";
 	const char *label_path = "/oem/usr/share/traffic_sign/labels.txt", *dump = nullptr;
 	const char *iq_dir = "/oem/usr/share/iqfiles";
-	int cam_w = 640, cam_h = 480, max_frames = 0;
+	int cam_w = 1440, cam_h = 1080, max_frames = 0, min_size = 28;
+	int zoom_x = -1, zoom_y = -1, zoom_n = 3;
 	float conf = 0.4f;
-	bool rot180 = false, bench = false, verbose = false;
-	for (int c; (c = getopt(argc, argv, "m:l:a:s:c:n:d:rbv")) != -1;) {
+	bool rot180 = false, bench = false, verbose = false, zoom = true;
+	for (int c; (c = getopt(argc, argv, "m:l:a:s:z:p:c:n:d:rbv")) != -1;) {
 		switch (c) {
 		case 'm': model_path = optarg; break;
 		case 'l': label_path = optarg; break;
@@ -321,6 +334,25 @@ int main(int argc, char **argv) {
 			if (sscanf(optarg, "%dx%d", &cam_w, &cam_h) != 2 || cam_w <= 0 || cam_h <= 0 ||
 			    cam_w % 2 || cam_h % 2) {
 				fprintf(stderr, "-s needs a positive, even WxH\n");
+				usage(argv[0]);
+				return 2;
+			}
+			break;
+		case 'z':
+			zoom = strcmp(optarg, "off") != 0;
+			zoom_x = zoom_y = 0;
+			if (zoom && (sscanf(optarg, "%d,%d,%d", &zoom_n, &zoom_x, &zoom_y) != 3 || zoom_n < 2 ||
+			             zoom_n > 8 || zoom_x < 0 ||
+			             zoom_y < 0 || zoom_x % 2 || zoom_y % 2)) {
+				fprintf(stderr, "-z needs N,X,Y with N from 2 to 8 and even X,Y, or off\n");
+				usage(argv[0]);
+				return 2;
+			}
+			break;
+		case 'p':
+			min_size = atoi(optarg);
+			if (min_size < 0 || (!min_size && strcmp(optarg, "0"))) {
+				fprintf(stderr, "-p needs a number of pixels, 0 for no limit\n");
 				usage(argv[0]);
 				return 2;
 			}
@@ -340,6 +372,15 @@ int main(int argc, char **argv) {
 		case 'v': verbose = true; break;
 		default: usage(argv[0]); return 2;
 		}
+	}
+	const int zoom_w = cam_w / zoom_n / 2 * 2, zoom_h = cam_h / zoom_n / 2 * 2;
+	if (zoom_x < 0) { // right of the road, just above the horizon in the middle
+		zoom_x = cam_w * 5 / 18 * 2;
+		zoom_y = cam_h / 8 * 2;
+	}
+	if (zoom && (zoom_x + zoom_w > cam_w || zoom_y + zoom_h > cam_h)) {
+		fprintf(stderr, "-z must be within %d,%d\n", cam_w - zoom_w, cam_h - zoom_h);
+		return 2;
 	}
 	setlinebuf(stdout);
 	signal(SIGINT, on_signal);
@@ -366,6 +407,10 @@ int main(int argc, char **argv) {
 
 	const Letterbox lb = make_letterbox(cam_w, cam_h, model.w, model.h);
 	memset(model.in->virt_addr, 114, model.in->size);
+	// Both views fill the same part of the model input, so the bars stay untouched.
+	std::vector<View> views = {{0, 0, cam_w, cam_h}};
+	if (zoom)
+		views.push_back({zoom_x, zoom_y, zoom_w, zoom_h});
 	SignFilter filter(model.classes, 5, 3);
 	double t_rga = 0, t_npu = 0, t_post = 0, t_start = now_ms(), t_report = t_start;
 	int frames = 0, total = 0, misses = 0;
@@ -383,7 +428,8 @@ int main(int argc, char **argv) {
 		}
 		misses = 0;
 		const double t0 = now_ms();
-		const bool ok = preprocess(f.stVFrame, model, lb, rot180);
+		const View &view = views[total % views.size()];
+		const bool ok = preprocess(f.stVFrame, model, view, lb, rot180);
 		cam.release(&f);
 		const double t1 = now_ms();
 		if (!ok || !model.run()) {
@@ -394,7 +440,14 @@ int main(int argc, char **argv) {
 		const double t2 = now_ms();
 		if (!bench) {
 			auto dets = model.detect(conf, 0.45f);
-			map_to_frame(dets, lb, cam_w, cam_h);
+			drop_small(dets, min_size);
+			Letterbox vlb = lb;
+			vlb.scale = (float)lb.w / view.w;
+			map_to_frame(dets, vlb, view.w, view.h);
+			for (auto &d : dets) {
+				d.x1 += view.x, d.x2 += view.x;
+				d.y1 += view.y, d.y2 += view.y;
+			}
 			for (const auto &d : dets)
 				if (verbose)
 					printf("raw %d %s score=%.2f box=%d,%d,%d,%d\n", total, labels[d.cls].c_str(),
