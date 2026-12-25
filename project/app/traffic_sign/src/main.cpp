@@ -279,8 +279,8 @@ static bool load_input(const char *path, Model &m) {
 }
 
 // Runs the model on pictures instead of the camera, boxes in model pixels.
-static int run_files(Model &m, const std::vector<std::string> &labels, float conf, char **files,
-                     int count) {
+static int run_files(Model &m, const std::vector<std::string> &labels, float conf, int min_size,
+                     char **files, int count) {
 	for (int i = 0; i < count; i++) {
 		if (!load_input(files[i], m))
 			return 1;
@@ -289,7 +289,9 @@ static int run_files(Model &m, const std::vector<std::string> &labels, float con
 			return 1;
 		}
 		printf("file %s\n", files[i]);
-		for (const auto &d : m.detect(conf, 0.45f))
+		auto dets = m.detect(conf, 0.45f);
+		drop_small(dets, min_size);
+		for (const auto &d : dets)
 			printf("det %s score=%.2f box=%d,%d,%d,%d\n", labels[d.cls].c_str(), d.score,
 			       (int)d.x1, (int)d.y1, (int)d.x2, (int)d.y2);
 	}
@@ -311,13 +313,15 @@ static void usage(const char *name) {
 	        "  -c CONF  score threshold (default 0.4)\n"
 	        "  -r       turn the picture by 180 degrees\n"
 	        "  -n N     stop after N frames\n"
-	        "  -d FILE  save the last model input as a PPM picture\n"
+	        "  -d FILE  save the last model input as a PPM picture; with -z, an even -n ends on the\n"
+	        "           enlarged part and an odd one on the whole frame\n"
 	        "  -v       print every detection of every frame, for tuning\n"
 	        "  -b       benchmark: accept any RGB model, do not decode\n",
 	        name);
 }
 
 int main(int argc, char **argv) {
+	int end = 0; // where sscanf stopped, to refuse trailing characters
 	const char *model_path = "/oem/usr/share/traffic_sign/signs.rknn";
 	const char *label_path = "/oem/usr/share/traffic_sign/labels.txt", *dump = nullptr;
 	const char *iq_dir = "/oem/usr/share/iqfiles";
@@ -341,17 +345,16 @@ int main(int argc, char **argv) {
 		case 'z':
 			zoom = strcmp(optarg, "off") != 0;
 			zoom_x = zoom_y = 0;
-			if (zoom && (sscanf(optarg, "%d,%d,%d", &zoom_n, &zoom_x, &zoom_y) != 3 || zoom_n < 2 ||
-			             zoom_n > 8 || zoom_x < 0 ||
-			             zoom_y < 0 || zoom_x % 2 || zoom_y % 2)) {
+			if (zoom && (sscanf(optarg, "%d,%d,%d%n", &zoom_n, &zoom_x, &zoom_y, &end) != 3 ||
+			             optarg[end] || zoom_n < 2 || zoom_n > 8 || zoom_x < 0 || zoom_y < 0 ||
+			             zoom_x % 2 || zoom_y % 2)) {
 				fprintf(stderr, "-z needs N,X,Y with N from 2 to 8 and even X,Y, or off\n");
 				usage(argv[0]);
 				return 2;
 			}
 			break;
 		case 'p':
-			min_size = atoi(optarg);
-			if (min_size < 0 || (!min_size && strcmp(optarg, "0"))) {
+			if (sscanf(optarg, "%d%n", &min_size, &end) != 1 || optarg[end] || min_size < 0) {
 				fprintf(stderr, "-p needs a number of pixels, 0 for no limit\n");
 				usage(argv[0]);
 				return 2;
@@ -399,7 +402,7 @@ int main(int argc, char **argv) {
 		}
 	}
 	if (optind < argc && !bench)
-		return run_files(model, labels, conf, argv + optind, argc - optind);
+		return run_files(model, labels, conf, min_size, argv + optind, argc - optind);
 
 	Camera cam;
 	if (!cam.open(cam_w, cam_h, iq_dir))
@@ -411,7 +414,9 @@ int main(int argc, char **argv) {
 	std::vector<View> views = {{0, 0, cam_w, cam_h}};
 	if (zoom)
 		views.push_back({zoom_x, zoom_y, zoom_w, zoom_h});
-	SignFilter filter(model.classes, 5, 3);
+	// A distant sign shows up in one view only, so it is gone after 5 frames of that view.
+	// The 3 of 5 rule stays: more frames to collect 3 hits also let more misreadings through.
+	SignFilter filter(model.classes, 5, 3, 5 * (int)views.size());
 	double t_rga = 0, t_npu = 0, t_post = 0, t_start = now_ms(), t_report = t_start;
 	int frames = 0, total = 0, misses = 0;
 	int rc = 0;
@@ -450,8 +455,9 @@ int main(int argc, char **argv) {
 			}
 			for (const auto &d : dets)
 				if (verbose)
-					printf("raw %d %s score=%.2f box=%d,%d,%d,%d\n", total, labels[d.cls].c_str(),
-					       d.score, (int)d.x1, (int)d.y1, (int)d.x2, (int)d.y2);
+					printf("raw %d %s score=%.2f box=%d,%d,%d,%d view=%s\n", total,
+					       labels[d.cls].c_str(), d.score, (int)d.x1, (int)d.y1, (int)d.x2,
+					       (int)d.y2, &view == &views[0] ? "whole" : "zoom");
 			for (const auto &d : filter.update(dets))
 				printf("sign %s score=%.2f box=%d,%d,%d,%d\n", labels[d.cls].c_str(), d.score,
 				       (int)d.x1, (int)d.y1, (int)d.x2, (int)d.y2);

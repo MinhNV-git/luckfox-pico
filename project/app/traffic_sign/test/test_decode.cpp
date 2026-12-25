@@ -67,7 +67,7 @@ int main() {
 	CHECK(n.size() == 1);
 
 	// announced once after 3 of 5 frames, again only after a full gap
-	SignFilter f(2, 5, 3);
+	SignFilter f(2, 5, 3, 5);
 	const std::vector<Detection> seen{{1, .8f, 0, 0, 1, 1}}, none;
 	CHECK(f.update(seen).empty());
 	CHECK(f.update(none).empty());
@@ -79,6 +79,18 @@ int main() {
 	f.update(seen);
 	f.update(seen);
 	CHECK(f.update(seen).size() == 1);
+
+	// seen in every second frame only: a few misses in a row do not announce it again
+	SignFilter z(2, 5, 3, 10);
+	int said = 0;
+	for (int i = 0; i < 24; i++)
+		said += z.update(i % 2 == 0 && !(i > 6 && i < 14) ? seen : none).size();
+	CHECK(said == 1);
+	for (int i = 0; i < 10; i++)
+		z.update(none);
+	for (int i = 0; i < 5; i++)
+		said += z.update(i % 2 == 0 ? seen : none).size();
+	CHECK(said == 2);
 
 	puts(failed ? "FAILED" : "OK");
 	return failed != 0;
