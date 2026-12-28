@@ -411,7 +411,8 @@ int main(int argc, char **argv) {
 	std::vector<std::string> labels;
 	std::vector<float> min_scores;
 	if (!bench) {
-		labels = load_labels(label_path, min_scores);
+		if (!load_labels(label_path, labels, min_scores))
+			return 1;
 		if ((int)labels.size() != model.classes) {
 			fprintf(stderr, "labels: %zu names for %d classes\n", labels.size(), model.classes);
 			return 1;
@@ -472,7 +473,10 @@ int main(int argc, char **argv) {
 					printf("raw %d %s score=%.2f box=%d,%d,%d,%d view=%d\n", total,
 					       labels[d.cls].c_str(), d.score, (int)d.x1, (int)d.y1, (int)d.x2,
 					       (int)d.y2, total % n_views + 1);
-			drop_weak(dets, min_scores); // after the -v output, which helps to choose them
+			// After the -v output, which helps to choose the scores. Also after nms(), so a weak
+			// box still hides others in its place: dropping it before gained no right sign on
+			// 1866 test pictures and one wrong one.
+			drop_weak(dets, min_scores);
 			for (const auto &d : filter.update(dets))
 				printf("sign %s score=%.2f box=%d,%d,%d,%d\n", labels[d.cls].c_str(), d.score,
 				       (int)d.x1, (int)d.y1, (int)d.x2, (int)d.y2);

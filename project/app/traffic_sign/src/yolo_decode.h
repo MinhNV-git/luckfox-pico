@@ -68,5 +68,6 @@ private:
 };
 
 // One name per line. A tab and a number after the name set the minimum score of
-// that class (0 if absent). Returns no names if such a number is not in 0..1.
-std::vector<std::string> load_labels(const char *path, std::vector<float> &min_scores);
+// that class (0 if absent). Says on stderr what is wrong when it returns false.
+bool load_labels(const char *path, std::vector<std::string> &labels,
+                 std::vector<float> &min_scores);

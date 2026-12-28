@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <cstdlib>
 #include <fstream>
 
@@ -149,11 +150,18 @@ std::vector<Detection> SignFilter::update(const std::vector<Detection> &dets) {
 	return fresh;
 }
 
-std::vector<std::string> load_labels(const char *path, std::vector<float> &min_scores) {
+bool load_labels(const char *path, std::vector<std::string> &labels,
+                 std::vector<float> &min_scores) {
+	labels.clear();
 	min_scores.clear();
-	std::vector<std::string> labels;
 	std::ifstream in(path);
+	if (!in) {
+		fprintf(stderr, "cannot open %s\n", path);
+		return false;
+	}
+	int number = 0;
 	for (std::string line; std::getline(in, line);) {
+		number++;
 		while (!line.empty() && (line.back() == '\r' || line.back() == ' '))
 			line.pop_back();
 		if (line.empty())
@@ -164,13 +172,14 @@ std::vector<std::string> load_labels(const char *path, std::vector<float> &min_s
 			char *end;
 			min_score = strtof(line.c_str() + tab + 1, &end);
 			if (end == line.c_str() + tab + 1 || *end || !(min_score >= 0 && min_score <= 1)) {
-				min_scores.clear();
-				return {};
+				fprintf(stderr, "%s:%d: the minimum score after the tab must be from 0 to 1\n", path,
+				        number);
+				return false;
 			}
 			line.resize(tab);
 		}
 		labels.push_back(line);
 		min_scores.push_back(min_score);
 	}
-	return labels;
+	return true;
 }

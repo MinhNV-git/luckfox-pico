@@ -61,19 +61,21 @@ int main() {
 	CHECK(weak.size() == 2 && weak[0].cls == 0 && near(weak[1].score, .8f, 1e-6f));
 
 	const char *path = "out/test_labels.txt";
-	const auto labels_from = [path](const char *text, std::vector<float> &min_scores) {
+	std::vector<std::string> names;
+	std::vector<float> mins;
+	const auto labels_from = [&](const char *text) {
 		FILE *file = fopen(path, "w");
 		fputs(text, file);
 		fclose(file);
-		return load_labels(path, min_scores);
+		return load_labels(path, names, mins);
 	};
-	std::vector<float> mins;
-	auto names = labels_from("A one\r\n\nB two\t0.8\r\nC\n", mins);
+	CHECK(labels_from("A one\r\n\nB two\t0.8\r\nC\n"));
 	CHECK(names.size() == 3 && names[0] == "A one" && names[1] == "B two" && names[2] == "C");
 	CHECK(mins.size() == 3 && mins[0] == 0 && near(mins[1], .8f, 1e-6f) && mins[2] == 0);
-	CHECK(labels_from("A\t80\n", mins).empty() && labels_from("A\tx\n", mins).empty());
-	CHECK(labels_from("A\t\n", mins).empty() && labels_from("A\t0.8 x\n", mins).empty());
+	CHECK(!labels_from("A\t80\n") && !labels_from("A\tx\n"));
+	CHECK(!labels_from("A\t\n") && !labels_from("A\t0.8 x\n"));
 	remove(path);
+	CHECK(!load_labels(path, names, mins));
 
 	// overlaps suppressed across classes, distant box kept
 	auto n = nms({{0, .6f, 0, 0, 10, 10}, {0, .9f, 1, 1, 11, 11}, {1, .5f, 0, 0, 10, 10}, {0, .4f, 50, 50, 60, 60}},
