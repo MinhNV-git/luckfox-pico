@@ -2,10 +2,13 @@
 
 Hướng dẫn train lại model YOLOv5n cho app `traffic_sign` trên Luckfox Pico Plus (RV1103). Việc train chạy trên Google Colab, không cần GPU trên máy.
 
+Muốn hiểu code lấy từ đâu, từng phần làm gì, đầu ra được xử lý thế nào và cách train lần tiếp theo, xem [CHI_TIET_TRAIN.md](CHI_TIET_TRAIN.md).
+
 ## Trong thư mục này
 
 | File | Nội dung |
 |---|---|
+| `CHI_TIET_TRAIN.md` | Giải thích chi tiết code, đầu ra và cách train tiếp |
 | `traffic_sign_colab.ipynb` | Toàn bộ code train: tải dữ liệu, tạo thêm ảnh, train, đo, chuyển sang file cho board |
 | `last_training/best.pt` | Model của lần train gần nhất (28/12/2026), dùng để xuất lại hoặc làm điểm bắt đầu cho lần train sau, xem mục "Dùng lại `best.pt`" |
 | `last_training/results.csv`, `results.png` | Số liệu và biểu đồ của 100 vòng train |
@@ -153,7 +156,7 @@ App in ra một dòng `det` cho mỗi biển nhận được. `-p 0` để khôn
 ## Thêm loại biển hoặc thêm ảnh
 
 - **Thêm loại đã có trong bộ ảnh:** thêm mã vào `KEEP` và tên vào `NAMES`. Bảng ở mục 4 của notebook liệt kê đủ 59 loại. Loại có dưới 100 biển thường nhận kém.
-- **Thêm ảnh của bạn:** gắn nhãn theo định dạng YOLOv5, thêm vào thư mục `train` của bộ ảnh đã tải, giữ đúng số thứ tự loại biển trong `data.yaml`, nén lại rồi dùng `ZIP_PATH`. Ảnh gốc trong bộ bị ép thành hình vuông, nên ảnh mới cũng phải ép thành hình vuông từ ảnh 16:9 để không bị méo.
+- **Thêm ảnh của bạn:** gắn nhãn theo định dạng YOLOv5, thêm vào thư mục `train` của bộ ảnh đã tải, giữ đúng số thứ tự loại biển trong `data.yaml`, nén lại rồi dùng `ZIP_PATH`. Ảnh mới phải được kéo cho khớp tỉ lệ của bộ gốc, xem [cách làm](CHI_TIET_TRAIN.md#63-thêm-ảnh-mới).
 
 ## Kết quả lần train gần nhất
 
