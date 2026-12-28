@@ -48,6 +48,13 @@ int main() {
 	map_to_frame(d, lb, 640, 480);
 	CHECK(near((d[0].x1 + d[0].x2) / 2, 144, 1) && d[0].y1 == 0 && near(d[0].y2, 77, 1)); // top is clipped
 
+	// too small to tell look-alikes apart: the longer side counts
+	std::vector<Detection> sizes{{0, .9f, 0, 0, 27, 20}, {1, .9f, 0, 0, 10, 28}};
+	drop_small(sizes, 28);
+	CHECK(sizes.size() == 1 && sizes[0].cls == 1);
+	drop_small(sizes, 0);
+	CHECK(sizes.size() == 1);
+
 	// overlaps suppressed across classes, distant box kept
 	auto n = nms({{0, .6f, 0, 0, 10, 10}, {0, .9f, 1, 1, 11, 11}, {1, .5f, 0, 0, 10, 10}, {0, .4f, 50, 50, 60, 60}},
 	             0.45f, 0.1f, 10);
@@ -60,7 +67,7 @@ int main() {
 	CHECK(n.size() == 1);
 
 	// announced once after 3 of 5 frames, again only after a full gap
-	SignFilter f(2, 5, 3);
+	SignFilter f(2, 5, 3, 5);
 	const std::vector<Detection> seen{{1, .8f, 0, 0, 1, 1}}, none;
 	CHECK(f.update(seen).empty());
 	CHECK(f.update(none).empty());
@@ -72,6 +79,18 @@ int main() {
 	f.update(seen);
 	f.update(seen);
 	CHECK(f.update(seen).size() == 1);
+
+	// seen in every second frame only: a few misses in a row do not announce it again
+	SignFilter z(2, 5, 3, 10);
+	int said = 0;
+	for (int i = 0; i < 24; i++)
+		said += z.update(i % 2 == 0 && !(i > 6 && i < 14) ? seen : none).size();
+	CHECK(said == 1);
+	for (int i = 0; i < 10; i++)
+		z.update(none);
+	for (int i = 0; i < 5; i++)
+		said += z.update(i % 2 == 0 ? seen : none).size();
+	CHECK(said == 2);
 
 	puts(failed ? "FAILED" : "OK");
 	return failed != 0;

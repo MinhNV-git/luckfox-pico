@@ -98,6 +98,14 @@ std::vector<Detection> nms(std::vector<Detection> dets, float iou_threshold, flo
 	return keep;
 }
 
+void drop_small(std::vector<Detection> &dets, float min_size) {
+	dets.erase(std::remove_if(dets.begin(), dets.end(),
+	                          [min_size](const Detection &d) {
+		                          return std::max(d.x2 - d.x1, d.y2 - d.y1) < min_size;
+	                          }),
+	           dets.end());
+}
+
 void map_to_frame(std::vector<Detection> &dets, const Letterbox &lb, int src_w, int src_h) {
 	const auto clamp = [](float v, float hi) { return std::max(0.f, std::min(v, hi)); };
 	for (auto &d : dets) {
@@ -108,21 +116,23 @@ void map_to_frame(std::vector<Detection> &dets, const Letterbox &lb, int src_w, 
 	}
 }
 
-SignFilter::SignFilter(int classes, int window, int need)
-    : window_(std::min(window, 32)), need_(need), history_(classes, 0), active_(classes, false) {}
+static uint32_t last_frames(int n) { return n >= 32 ? ~0u : (1u << n) - 1; }
+
+SignFilter::SignFilter(int classes, int window, int need, int gap)
+    : window_mask_(last_frames(window)), gap_mask_(last_frames(gap)), need_(need),
+      history_(classes, 0), active_(classes, false) {}
 
 std::vector<Detection> SignFilter::update(const std::vector<Detection> &dets) {
-	const uint32_t mask = window_ == 32 ? ~0u : (1u << window_) - 1;
 	std::vector<Detection> fresh;
 	for (size_t c = 0; c < history_.size(); c++) {
 		const Detection *best = nullptr;
 		for (const auto &d : dets)
 			if (d.cls == (int)c && (!best || d.score > best->score))
 				best = &d;
-		history_[c] = ((history_[c] << 1) | (best ? 1 : 0)) & mask;
+		history_[c] = ((history_[c] << 1) | (best ? 1 : 0)) & gap_mask_;
 		if (!history_[c])
 			active_[c] = false;
-		if (best && !active_[c] && __builtin_popcount(history_[c]) >= need_) {
+		if (best && !active_[c] && __builtin_popcount(history_[c] & window_mask_) >= need_) {
 			active_[c] = true;
 			fresh.push_back(*best);
 		}
