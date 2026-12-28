@@ -279,8 +279,9 @@ static bool load_input(const char *path, Model &m) {
 }
 
 // Runs the model on pictures instead of the camera, boxes in model pixels.
-static int run_files(Model &m, const std::vector<std::string> &labels, float conf, int min_size,
-                     char **files, int count) {
+static int run_files(Model &m, const std::vector<std::string> &labels,
+                     const std::vector<float> &min_scores, float conf, int min_size, char **files,
+                     int count) {
 	for (int i = 0; i < count; i++) {
 		if (!load_input(files[i], m))
 			return 1;
@@ -291,6 +292,7 @@ static int run_files(Model &m, const std::vector<std::string> &labels, float con
 		printf("file %s\n", files[i]);
 		auto dets = m.detect(conf, 0.45f);
 		drop_small(dets, min_size);
+		drop_weak(dets, min_scores);
 		for (const auto &d : dets)
 			printf("det %s score=%.2f box=%d,%d,%d,%d\n", labels[d.cls].c_str(), d.score,
 			       (int)d.x1, (int)d.y1, (int)d.x2, (int)d.y2);
@@ -303,7 +305,8 @@ static void usage(const char *name) {
 	        "usage: %s [options] [picture.ppm ...]\n"
 	        "  With pictures of the model input size, they are used instead of the camera.\n"
 	        "  -m FILE  model (default /oem/usr/share/traffic_sign/signs.rknn)\n"
-	        "  -l FILE  one label per line (default labels.txt next to the default model)\n"
+	        "  -l FILE  one label per line, with a tab and a minimum score for classes that\n"
+	        "           need more than -c (default labels.txt next to the default model)\n"
 	        "  -a DIR   camera tuning files (default /oem/usr/share/iqfiles)\n"
 	        "  -s WxH   camera frame size (default 1440x1080)\n"
 	        "  -z N,X,Y look only at the part from X,Y on that is N times smaller than the frame,\n"
@@ -386,7 +389,7 @@ int main(int argc, char **argv) {
 	std::vector<View> views;
 	for (const Zoom &z : zooms) {
 		const View v = {z.x, z.y, cam_w / z.n / 2 * 2, cam_h / z.n / 2 * 2};
-		if (v.x + v.w > cam_w || v.y + v.h > cam_h) {
+		if (v.x > cam_w - v.w || v.y > cam_h - v.h) {
 			fprintf(stderr, "-z %d,X,Y must be within %d,%d\n", z.n, cam_w - v.w, cam_h - v.h);
 			return 2;
 		}
@@ -406,15 +409,16 @@ int main(int argc, char **argv) {
 	if (!model.load(model_path, bench))
 		return 1;
 	std::vector<std::string> labels;
+	std::vector<float> min_scores;
 	if (!bench) {
-		labels = load_labels(label_path);
+		labels = load_labels(label_path, min_scores);
 		if ((int)labels.size() != model.classes) {
 			fprintf(stderr, "labels: %zu names for %d classes\n", labels.size(), model.classes);
 			return 1;
 		}
 	}
 	if (optind < argc && !bench)
-		return run_files(model, labels, conf, min_size, argv + optind, argc - optind);
+		return run_files(model, labels, min_scores, conf, min_size, argv + optind, argc - optind);
 
 	Camera cam;
 	if (!cam.open(cam_w, cam_h, iq_dir))
@@ -468,6 +472,7 @@ int main(int argc, char **argv) {
 					printf("raw %d %s score=%.2f box=%d,%d,%d,%d view=%d\n", total,
 					       labels[d.cls].c_str(), d.score, (int)d.x1, (int)d.y1, (int)d.x2,
 					       (int)d.y2, total % n_views + 1);
+			drop_weak(dets, min_scores); // after the -v output, which helps to choose them
 			for (const auto &d : filter.update(dets))
 				printf("sign %s score=%.2f box=%d,%d,%d,%d\n", labels[d.cls].c_str(), d.score,
 				       (int)d.x1, (int)d.y1, (int)d.x2, (int)d.y2);

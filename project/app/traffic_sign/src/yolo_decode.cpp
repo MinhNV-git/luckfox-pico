@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <fstream>
 
 static const float kAnchors[3][6] = {
@@ -106,6 +107,14 @@ void drop_small(std::vector<Detection> &dets, float min_size) {
 	           dets.end());
 }
 
+void drop_weak(std::vector<Detection> &dets, const std::vector<float> &min_scores) {
+	dets.erase(std::remove_if(dets.begin(), dets.end(),
+	                          [&min_scores](const Detection &d) {
+		                          return d.score < min_scores[d.cls];
+	                          }),
+	           dets.end());
+}
+
 void map_to_frame(std::vector<Detection> &dets, const Letterbox &lb, int src_w, int src_h) {
 	const auto clamp = [](float v, float hi) { return std::max(0.f, std::min(v, hi)); };
 	for (auto &d : dets) {
@@ -140,14 +149,28 @@ std::vector<Detection> SignFilter::update(const std::vector<Detection> &dets) {
 	return fresh;
 }
 
-std::vector<std::string> load_labels(const char *path) {
+std::vector<std::string> load_labels(const char *path, std::vector<float> &min_scores) {
+	min_scores.clear();
 	std::vector<std::string> labels;
 	std::ifstream in(path);
 	for (std::string line; std::getline(in, line);) {
 		while (!line.empty() && (line.back() == '\r' || line.back() == ' '))
 			line.pop_back();
-		if (!line.empty())
-			labels.push_back(line);
+		if (line.empty())
+			continue;
+		float min_score = 0;
+		const size_t tab = line.find('\t');
+		if (tab != std::string::npos) {
+			char *end;
+			min_score = strtof(line.c_str() + tab + 1, &end);
+			if (end == line.c_str() + tab + 1 || *end || !(min_score >= 0 && min_score <= 1)) {
+				min_scores.clear();
+				return {};
+			}
+			line.resize(tab);
+		}
+		labels.push_back(line);
+		min_scores.push_back(min_score);
 	}
 	return labels;
 }
