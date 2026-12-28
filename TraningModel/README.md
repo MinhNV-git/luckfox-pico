@@ -1,0 +1,158 @@
+# Train model nhận diện biển báo Việt Nam
+
+Hướng dẫn train lại model YOLOv5n cho app `traffic_sign` trên Luckfox Pico Plus (RV1103). Việc train chạy trên Google Colab, không cần GPU trên máy.
+
+## Trong thư mục này
+
+| File | Nội dung |
+|---|---|
+| `traffic_sign_colab.ipynb` | Toàn bộ code train: tải dữ liệu, tạo thêm ảnh, train, đo, chuyển sang file cho board |
+| `last_training/best.pt` | Model của lần train gần nhất (28/12/2026), dùng để xuất lại hoặc train tiếp |
+| `last_training/results.csv`, `results.png` | Số liệu và biểu đồ của 100 vòng train |
+| `last_training/confusion_matrix.png` | Model nhầm loại biển nào với loại nào |
+
+Hai file app đang dùng, cũng từ lần train này, nằm trong thư mục của app:
+[signs_416.rknn](../project/app/traffic_sign/model/signs_416.rknn) và [labels.txt](../project/app/traffic_sign/model/labels.txt).
+
+Ảnh, file `.onnx` và các công cụ không lưu ở đây. Notebook tự tải hoặc tự tạo lại, nguồn ghi ở cuối trang.
+
+## Dữ liệu lấy ở đâu
+
+Bộ ảnh: [Vietnam-Traffic-Sign-Detection, phiên bản 6](https://universe.roboflow.com/vietnam-traffic-sign-detection/vietnam-traffic-sign-detection-2i2j8/dataset/6) trên Roboflow. Bộ này có 3.680 ảnh đường phố, 59 loại biển theo mã QCVN 41. Trang của bộ ảnh ghi giấy phép Public Domain.
+
+Có hai cách lấy, chọn một:
+
+**Cách 1: để notebook tự tải.**
+1. Đăng nhập [Roboflow](https://app.roboflow.com), vào **Settings → API Keys**, chép **Private API Key** ([hướng dẫn](https://docs.roboflow.com/developer/authentication/find-your-roboflow-api-key)).
+2. Khi chạy mục 3 của notebook, dán key vào ô được hỏi rồi nhấn Enter.
+
+Không ghi key vào notebook và không đưa key lên repo.
+
+**Cách 2: tự tải.**
+1. Mở trang bộ ảnh, chọn **Download Dataset**, định dạng **YOLO v5 PyTorch**, tải file zip về máy.
+2. Kéo file zip vào mục Files của Colab.
+3. Ghi đường dẫn vào `ZIP_PATH`, ví dụ `ZIP_PATH = "/content/dataset.zip"`.
+
+### Notebook làm gì với dữ liệu
+
+1. Giữ 12 loại biển trong bảng dưới, và một phần ảnh không có các biển này để làm ảnh nền.
+2. Sửa 4 nhãn sai: P.103c bị ghi thành P.123a.
+3. Kéo ảnh về đúng tỉ lệ, vì ảnh trong bộ bị ép thành hình vuông.
+4. Tạo thêm 4.000 ảnh để train: cắt biển thật rồi dán lên ảnh đường khác. Biển rộng khoảng 12 đến 36 px, 40% bị che một phần, 30% nhìn xiên, 25% số ảnh được làm tối như ban đêm.
+5. Tạo ba bộ ảnh chỉ để đo, mỗi bộ 400 ảnh: `far` (biển nhỏ), `hide` (bị che khoảng 1/3) và `night` (ban đêm).
+
+Lần train gần nhất dùng 2.472 ảnh gốc và 4.000 ảnh tạo thêm. Phần đo có 666 ảnh gốc (`val`) và 1.200 ảnh tạo thêm.
+
+| Mã | Tên biển | Số biển để train (ảnh gốc) | Số biển để đo (`val`) |
+|---|---|---|---|
+| P.102 | Cấm đi ngược chiều | 217 | 50 |
+| P.127 | Tốc độ tối đa cho phép (không đọc con số) | 992 | 249 |
+| P.130 | Cấm dừng xe và đỗ xe | 645 | 171 |
+| P.131a | Cấm đỗ xe | 547 | 155 |
+| P.123b | Cấm rẽ phải | 81 | 18 |
+| P.103c | Cấm xe ô tô rẽ trái | 68 | 20 |
+| P.124a | Cấm quay đầu xe | 54 | 16 |
+| R.302a | Hướng phải đi vòng chướng ngại vật | 200 | 49 |
+| W.224 | Đường người đi bộ cắt ngang | 201 | 66 |
+| W.207b | Giao nhau với đường không ưu tiên | 186 | 46 |
+| W.245a | Đi chậm | 122 | 37 |
+| P.123a | Cấm rẽ trái | 7 | 2 |
+
+## Các bước train
+
+### 1. Mở notebook
+
+1. Vào [Google Colab](https://colab.research.google.com), chọn **File → Upload notebook**, đưa lên file `traffic_sign_colab.ipynb`.
+2. Chọn **Runtime → Change runtime type → T4 GPU**.
+
+### 2. Sửa thiết lập (mục 1 của notebook)
+
+| Biến | Ý nghĩa | Lần gần nhất |
+|---|---|---|
+| `ADD_P123A` | Có thêm biển P.123a hay không | `True` |
+| `KEEP` | Các mã biển cần nhận. Thứ tự này cũng là thứ tự trong `labels.txt` | 12 loại ở trên |
+| `NAMES` | Tên tiếng Việt hiện trên board | |
+| `MIN_SCORES` | Điểm tối thiểu riêng cho từng loại, xem bước 5 | `R.302a: 0.8` |
+| `TRAIN_SIZE` | Cạnh ảnh khi train | 416 |
+| `EXPORT_SIZES` | Các cỡ xuất cho board. App dùng cỡ 416 | 416, 320 |
+| `EPOCHS`, `BATCH` | Số vòng train, số ảnh mỗi lượt | 100, 64 |
+| `SAVE_DIR` | Nơi tự lưu tiến độ | thư mục trên Google Drive |
+
+Nên đặt `SAVE_DIR`, ví dụ `"/content/drive/MyDrive/traffic_sign"`. Colab miễn phí có thể ngắt giữa chừng và xóa hết file trên máy của nó. Colab sẽ hỏi quyền truy cập Google Drive khi chạy ô này.
+
+### 3. Chạy từng mục từ trên xuống
+
+| Mục | Việc | Cần xem |
+|---|---|---|
+| 2 | Cài công cụ, tải vài GB | Có dòng `train ok` và `rknn ok` |
+| 3 | Tải dữ liệu | Nhập API key, hoặc dùng `ZIP_PATH` |
+| 4 | Xem dữ liệu | Bảng số lượng và ảnh mẫu của từng loại. Dòng `đã sửa 4 nhãn` |
+| 5 | Chuẩn bị và tạo thêm ảnh | Khung xanh phải nằm đúng trên biển |
+| 6 | Train | Khoảng 1 phút mỗi vòng, 100 vòng mất khoảng 1,5 giờ trên T4 |
+| 7 | Đo độ chính xác | Xem mAP50 của từng loại biển, không chỉ số chung |
+| 8 | Chuyển sang file cho board | Có dòng `OK` cho mỗi cỡ |
+| 9 | Tải `traffic_sign_model.zip` | Có `SAVE_DIR` thì file cũng được chép vào đó |
+
+Các tham số train là mặc định của YOLOv5 ([hyp.scratch-low.yaml](https://github.com/airockchip/yolov5/blob/d25a07534c14f44296f9444bab2aa5c601cdaaab/data/hyps/hyp.scratch-low.yaml)), chỉ khác hai điểm, và không nên đổi lại:
+- `fliplr: 0`: không lật ngang ảnh, vì lật thì biển cấm rẽ trái thành cấm rẽ phải.
+- `--noautoanchor`: app trên board dùng bộ anchor mặc định.
+
+### 4. Khi bị ngắt giữa chừng
+
+Mở lại notebook, giữ nguyên mọi thiết lập và `SAVE_DIR`, rồi chạy lại từ đầu. Bước train tự chạy tiếp từ vòng đã lưu. Nếu thiết lập khác lần trước, notebook sẽ dừng và báo chỗ khác. Muốn train mới thì đổi sang `SAVE_DIR` khác.
+
+### 5. Chọn điểm tối thiểu
+
+App bỏ qua kết quả có điểm dưới 0,4. Loại nào hay báo nhầm thì đặt mức cao hơn trong `MIN_SCORES`.
+
+Cách chọn: chạy model trên ảnh `val`, xem điểm của các lần nhận đúng và các lần báo nhầm của loại đó, rồi chọn mức bỏ được nhiều lần nhầm mà ít mất lần đúng. Với model hiện tại, mức 0,8 của R.302a giảm báo nhầm từ 15 xuống 1 và giữ 165 trong 166 lần nhận đúng (đo trên board).
+
+**Train model mới thì phải đo và chọn lại số này.**
+
+### 6. Thử trên board
+
+Giải nén `traffic_sign_model.zip`. Thử trước khi nạp firmware, thay `ANH.ppm` bằng một ảnh trong `test/416`:
+
+```bash
+adb push signs_416.rknn labels.txt test/416/ANH.ppm /tmp/
+```
+
+```bash
+adb shell '. /etc/profile.d/RkEnv.sh; killall rkipc traffic_sign; sleep 4; cd /tmp; traffic_sign -p 0 -m signs_416.rknn -l labels.txt ANH.ppm'
+```
+
+App in ra một dòng `det` cho mỗi biển nhận được. `-p 0` để không bỏ qua biển nhỏ dưới 28 px. Thử xong thì khởi động lại board.
+
+### 7. Đưa vào app
+
+1. Chép `signs_416.rknn` và `labels.txt` vào `project/app/traffic_sign/model/`. Hai file phải cùng một lần train, vì thứ tự loại biển phải khớp.
+2. Chép `best.pt`, `results.csv`, `results.png` và `confusion_matrix.png` vào `TraningModel/last_training/`, thay file cũ.
+3. Build lại bằng `./build.sh app` rồi `./build.sh firmware`, sau đó nạp `output/image/update.img`. Việc nạp xóa dữ liệu trên board.
+
+## Thêm loại biển hoặc thêm ảnh
+
+- **Thêm loại đã có trong bộ ảnh:** thêm mã vào `KEEP` và tên vào `NAMES`. Bảng ở mục 4 của notebook liệt kê đủ 59 loại. Loại có dưới 100 biển thường nhận kém.
+- **Thêm ảnh của bạn:** gắn nhãn theo định dạng YOLOv5, thêm vào thư mục `train` của bộ ảnh đã tải, giữ đúng số thứ tự loại biển trong `data.yaml`, nén lại rồi dùng `ZIP_PATH`. Ảnh gốc trong bộ bị ép thành hình vuông, nên ảnh mới cũng phải ép thành hình vuông từ ảnh 16:9 để không bị méo.
+
+## Kết quả lần train gần nhất
+
+mAP50 ở cỡ 416, đo trên Colab trước khi chuyển sang file cho board:
+
+| `val` (ảnh thật) | `far` (biển nhỏ) | `hide` (bị che) | `night` (ban đêm) |
+|---|---|---|---|
+| 0,879 | 0,953 | 0,934 | 0,961 |
+
+- Ba bộ sau là ảnh ghép nên số cao hơn thực tế. Bộ `val` cũng được dùng để chọn `best.pt`, nên số của nó hơi lạc quan.
+- `results.csv` đo gộp cả bốn bộ, nên số cuối (0,941) khác bảng trên.
+- Biển còn yếu khi thử qua camera: P.123b, P.103c, W.245a và P.123a. Cần thêm ảnh thật của các biển này.
+
+## Nguồn và giấy phép
+
+| Thứ | Nguồn | Giấy phép |
+|---|---|---|
+| Bộ ảnh | [Roboflow, phiên bản 6](https://universe.roboflow.com/vietnam-traffic-sign-detection/vietnam-traffic-sign-detection-2i2j8/dataset/6) | Public Domain, theo trang của bộ ảnh |
+| Code train | [airockchip/yolov5, commit d25a075](https://github.com/airockchip/yolov5/tree/d25a07534c14f44296f9444bab2aa5c601cdaaab) | GPL-3.0 |
+| Model khởi đầu `yolov5n.pt` | [YOLOv5 v7.0](https://github.com/ultralytics/yolov5/releases/tag/v7.0), tự tải khi train | xem trang nguồn |
+| Chuyển sang file cho board | [rknn-toolkit2 1.6.0](https://github.com/airockchip/rknn-toolkit2/tree/v1.6.0) | xem trang nguồn |
+
+Xem các giấy phép này trước khi dùng model cho sản phẩm thương mại.
