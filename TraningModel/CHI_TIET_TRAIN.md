@@ -153,7 +153,7 @@ python train.py --weights yolov5n.pt --data /content/signs/data.yaml --hyp /cont
 | `--noautoanchor` | Giữ bộ khung mẫu mặc định, vì app dùng đúng bộ đó |
 | `--cache ram` | Giữ ảnh trong RAM. Lần trước mỗi vòng giảm từ khoảng 2,5 phút còn khoảng 0,9 phút |
 
-Trong một vòng, YOLOv5 trộn ngẫu nhiên các ảnh, dự đoán, so với nhãn để tính ba sai số (vị trí khung, có biển hay không, loại biển), rồi chỉnh trọng số. Hết vòng, nó đo trên phần `val` và ghi một dòng vào `results.csv`.
+Trong một vòng, YOLOv5 trộn ngẫu nhiên các ảnh, dự đoán, so với nhãn để tính ba sai số (vị trí khung, có biển hay không, loại biển), rồi chỉnh trọng số. Hết vòng, nó đo trên cả bốn bộ ảnh đo gộp lại (`val`, `far`, `hide`, `night`) và ghi một dòng vào `results.csv`. Việc chọn `best.pt` và dừng sớm cũng dựa trên số đo gộp này.
 
 ### Mục 7, ô `c15`: đo độ chính xác
 
@@ -184,7 +184,7 @@ Kết quả nằm trong `/content/runs/signs`:
 
 Trong lúc train, `last.pt` còn chứa trạng thái của bộ tối ưu và số vòng, nên nặng khoảng 15 MB. Khi train xong, YOLOv5 xóa phần này, file còn 3,8 MB và không chạy tiếp bằng `--resume` được nữa.
 
-**Đọc kết quả:** nếu sai số train tiếp tục giảm mà mAP của `val` đứng yên hoặc giảm, model bắt đầu học thuộc ảnh, train thêm không có ích. Lần gần nhất, mAP50 gần như đứng yên từ khoảng vòng 80.
+**Đọc kết quả:** nếu sai số train tiếp tục giảm mà mAP trong `results.csv` đứng yên hoặc giảm, model bắt đầu học thuộc ảnh, train thêm không có ích. Lần gần nhất, mAP50 gần như đứng yên từ khoảng vòng 80.
 
 ### 4.2. Từ `best.pt` sang ONNX (ô `c18`)
 
@@ -250,10 +250,11 @@ Code nằm ở [main.cpp](../project/app/traffic_sign/src/main.cpp) và [yolo_de
    điểm  = điểm có biển × điểm của loại
    ```
 
-5. **Lọc trong một hình:**
-   - Bỏ kết quả có điểm dưới 0,4.
+5. **Lọc trong một hình**, theo đúng thứ tự này:
+   - Lấy mọi kết quả có điểm từ 0,3, thấp hơn ngưỡng 0,4 một chút để còn so sánh ở bước sau.
    - Các khung chồng nhau chỉ giữ khung điểm cao nhất (`nms`).
-   - Nếu hai loại tại cùng chỗ có điểm chênh dưới 0,1 thì bỏ, vì chưa chắc là biển nào.
+   - Nếu hai loại tại cùng chỗ có điểm chênh dưới 0,1 thì bỏ, vì chưa chắc là biển nào. Ví dụ 0,42 và 0,35 thì bỏ cả hai.
+   - Bỏ kết quả có điểm dưới 0,4.
    - Bỏ biển có cạnh dài dưới 28 px trong ảnh model (`drop_small`).
    - Bỏ kết quả dưới điểm tối thiểu riêng của loại (`drop_weak`).
 6. **Lọc theo thời gian** (`SignFilter`): biển phải xuất hiện ít nhất 3 lần trong 5 hình gần nhất. Biển đã báo thì không báo lại cho đến khi vắng mặt 10 hình.
@@ -293,7 +294,7 @@ Chọn theo tình huống:
 Cần `last.pt` của lần **chưa xong**. Model, bộ tối ưu và số vòng đều được nạp lại.
 
 - **Có `SAVE_DIR`:** mở lại notebook, giữ nguyên mọi thiết lập, chạy lại từ đầu. Mục 6 tự lấy file từ `SAVE_DIR` và chạy `train.py --resume`.
-- **Chỉ có file zip:** ghi đường dẫn vào `RESUME_ZIP`. Trong zip phải có `runs/signs/weights/last.pt` và `runs/signs/opt.yaml`, và nên có `signs/labels.txt`.
+- **Chỉ có file zip:** ghi đường dẫn vào `RESUME_ZIP`. Trong zip phải có `runs/signs/weights/last.pt`, `runs/signs/opt.yaml`, và một trong hai file `runs/signs/settings.json` hoặc `signs/labels.txt`. Thiếu cả hai thì notebook dừng, vì không biết lần train đó dùng những loại biển nào.
 
 Vẫn phải chạy lại mục 2 đến 5, vì máy Colab mới không còn ảnh. Kiểm tra dòng `Resuming training from ... from epoch N to 100 total epochs`: N phải là vòng đã lưu, không phải 0.
 
@@ -302,7 +303,7 @@ Model hiện tại được train theo cách này: dừng sau 28 vòng, rồi ch
 ### 6.2. Lần train mới từ `best.pt`
 
 1. Đưa `last_training/best.pt` lên Colab, thành `/content/best.pt`.
-2. Đặt `SAVE_DIR` là thư mục mới, để `RESUME_ZIP` trống.
+2. Đặt `SAVE_DIR` là thư mục mới, để `RESUME_ZIP` trống. Nếu máy Colab đó đã có `/content/runs/signs`, xóa thư mục này. Nếu không, mục 6 bỏ qua bước train và bạn nhận lại model cũ.
 3. Giữ nguyên `KEEP`, cả thứ tự.
 4. Ở mục 6, trong dòng `train.py` có `--weights yolov5n.pt`, đổi thành `--weights /content/best.pt`.
 5. Có thể giảm `EPOCHS` xuống khoảng 30 đến 50, vì model đã biết các biển này.
