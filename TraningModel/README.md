@@ -7,7 +7,7 @@ Hướng dẫn train lại model YOLOv5n cho app `traffic_sign` trên Luckfox Pi
 | File | Nội dung |
 |---|---|
 | `traffic_sign_colab.ipynb` | Toàn bộ code train: tải dữ liệu, tạo thêm ảnh, train, đo, chuyển sang file cho board |
-| `last_training/best.pt` | Model của lần train gần nhất (28/12/2026), dùng để xuất lại hoặc train tiếp |
+| `last_training/best.pt` | Model của lần train gần nhất (28/12/2026), dùng để xuất lại hoặc làm điểm bắt đầu cho lần train sau, xem mục "Dùng lại `best.pt`" |
 | `last_training/results.csv`, `results.png` | Số liệu và biểu đồ của 100 vòng train |
 | `last_training/confusion_matrix.png` | Model nhầm loại biển nào với loại nào |
 
@@ -77,6 +77,8 @@ Lần train gần nhất dùng 2.472 ảnh gốc và 4.000 ảnh tạo thêm. Ph
 | `EXPORT_SIZES` | Các cỡ xuất cho board. App dùng cỡ 416 | 416, 320 |
 | `EPOCHS`, `BATCH` | Số vòng train, số ảnh mỗi lượt | 100, 64 |
 | `SAVE_DIR` | Nơi tự lưu tiến độ | thư mục trên Google Drive |
+| `ZIP_PATH` | File zip bộ ảnh tự tải. Để trống thì notebook tải bằng API key | để trống |
+| `RESUME_ZIP` | File zip của một lần train dở, phải có `runs/signs/weights/last.pt`. Để trống nếu đã dùng `SAVE_DIR` | để trống |
 
 Nên đặt `SAVE_DIR`, ví dụ `"/content/drive/MyDrive/traffic_sign"`. Colab miễn phí có thể ngắt giữa chừng và xóa hết file trên máy của nó. Colab sẽ hỏi quyền truy cập Google Drive khi chạy ô này.
 
@@ -105,7 +107,7 @@ Mở lại notebook, giữ nguyên mọi thiết lập và `SAVE_DIR`, rồi ch�
 
 App bỏ qua kết quả có điểm dưới 0,4. Loại nào hay báo nhầm thì đặt mức cao hơn trong `MIN_SCORES`.
 
-Cách chọn: chạy model trên ảnh `val`, xem điểm của các lần nhận đúng và các lần báo nhầm của loại đó, rồi chọn mức bỏ được nhiều lần nhầm mà ít mất lần đúng. Với model hiện tại, mức 0,8 của R.302a giảm báo nhầm từ 15 xuống 1 và giữ 165 trong 166 lần nhận đúng (đo trên board).
+Cách chọn: chạy model trên ảnh `val`, xem điểm của các lần nhận đúng và các lần báo nhầm của loại đó, rồi chọn mức bỏ được nhiều lần nhầm mà ít mất lần đúng. Với model hiện tại, mức 0,8 của R.302a giảm báo nhầm từ 15 xuống 1. Với biển từ 28 px, là cỡ app dùng, mức này giữ 165 trong 166 lần nhận đúng. Tính mọi cỡ thì giữ 255 trong 279. Các số này đo trên board, với cả bốn bộ ảnh đo.
 
 **Train model mới thì phải đo và chọn lại số này.**
 
@@ -129,6 +131,25 @@ App in ra một dòng `det` cho mỗi biển nhận được. `-p 0` để khôn
 2. Chép `best.pt`, `results.csv`, `results.png` và `confusion_matrix.png` vào `TraningModel/last_training/`, thay file cũ.
 3. Build lại bằng `./build.sh app` rồi `./build.sh firmware`, sau đó nạp `output/image/update.img`. Việc nạp xóa dữ liệu trên board.
 
+## Dùng lại `best.pt`
+
+**Xuất lại file cho board, không train:**
+1. Để trống `SAVE_DIR` và `RESUME_ZIP`, giữ nguyên `KEEP`, rồi chạy mục 1 đến 5.
+2. Đưa 4 file trong `last_training/` vào mục Files của Colab, rồi chạy ô này:
+
+   ```python
+   import pathlib, shutil
+   run = pathlib.Path("/content/runs/signs")
+   (run / "weights").mkdir(parents=True, exist_ok=True)
+   shutil.copy("/content/best.pt", run / "weights")
+   for f in ("results.csv", "results.png", "confusion_matrix.png"):
+       shutil.copy("/content/" + f, run)
+   ```
+
+3. Chạy tiếp từ mục 6. Bước train sẽ báo `đã train xong từ trước, bỏ qua bước train`.
+
+**Train một lần mới, bắt đầu từ model này:** đưa `best.pt` lên Colab, đặt `SAVE_DIR` mới, rồi ở mục 6 đổi `--weights yolov5n.pt` thành `--weights /content/best.pt`. Đây là lần train mới từ vòng 0, không phải chạy tiếp lần cũ. Cách này chưa được chạy thử.
+
 ## Thêm loại biển hoặc thêm ảnh
 
 - **Thêm loại đã có trong bộ ảnh:** thêm mã vào `KEEP` và tên vào `NAMES`. Bảng ở mục 4 của notebook liệt kê đủ 59 loại. Loại có dưới 100 biển thường nhận kém.
@@ -136,7 +157,7 @@ App in ra một dòng `det` cho mỗi biển nhận được. `-p 0` để khôn
 
 ## Kết quả lần train gần nhất
 
-mAP50 ở cỡ 416, đo trên Colab trước khi chuyển sang file cho board:
+mAP50 ở cỡ 416, lấy từ mục 7 của notebook trên Colab, trước khi chuyển sang file cho board. Thư mục này không lưu riêng các số đó:
 
 | `val` (ảnh thật) | `far` (biển nhỏ) | `hide` (bị che) | `night` (ban đêm) |
 |---|---|---|---|
