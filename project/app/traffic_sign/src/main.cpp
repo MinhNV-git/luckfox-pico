@@ -214,8 +214,14 @@ private:
 	std::vector<YoloHead> heads_;
 };
 
-// Colour conversion, resize, optional 180 degree turn, into the padded input.
-static bool preprocess(const VIDEO_FRAME_S &f, const Model &m, const Letterbox &lb, bool rot180) {
+// A part of the upright camera picture.
+struct View {
+	int x, y, w, h;
+};
+
+// Colour conversion, crop, resize, optional 180 degree turn, into the padded input.
+static bool preprocess(const VIDEO_FRAME_S &f, const Model &m, const View &v,
+                       const Letterbox &lb, bool rot180) {
 	const int src_size = f.u32VirWidth * f.u32VirHeight * 3 / 2;
 	rga_buffer_handle_t sh = importbuffer_fd(RK_MPI_MB_Handle2Fd(f.pMbBlk), src_size);
 	rga_buffer_handle_t dh = importbuffer_fd(m.in->fd, m.in->size);
@@ -227,7 +233,9 @@ static bool preprocess(const VIDEO_FRAME_S &f, const Model &m, const Letterbox &
 		    wrapbuffer_handle(dh, m.w, m.h, RK_FORMAT_RGB_888, m.w_stride, m.h);
 		rga_buffer_t pat;
 		memset(&pat, 0, sizeof(pat));
-		im_rect sr = {0, 0, (int)f.u32Width, (int)f.u32Height};
+		// the turn happens after the crop, so look for the view in the turned frame
+		im_rect sr = {rot180 ? (int)f.u32Width - v.x - v.w : v.x,
+		              rot180 ? (int)f.u32Height - v.y - v.h : v.y, v.w, v.h};
 		im_rect dr = {lb.pad_x, lb.pad_y, lb.w, lb.h}, pr = {0, 0, 0, 0};
 		st = improcess(src, dst, pat, sr, dr, pr, IM_SYNC | (rot180 ? IM_HAL_TRANSFORM_ROT_180 : 0));
 		if (st != IM_STATUS_SUCCESS)
@@ -271,8 +279,8 @@ static bool load_input(const char *path, Model &m) {
 }
 
 // Runs the model on pictures instead of the camera, boxes in model pixels.
-static int run_files(Model &m, const std::vector<std::string> &labels, float conf, char **files,
-                     int count) {
+static int run_files(Model &m, const std::vector<std::string> &labels, float conf, int min_size,
+                     char **files, int count) {
 	for (int i = 0; i < count; i++) {
 		if (!load_input(files[i], m))
 			return 1;
@@ -281,7 +289,9 @@ static int run_files(Model &m, const std::vector<std::string> &labels, float con
 			return 1;
 		}
 		printf("file %s\n", files[i]);
-		for (const auto &d : m.detect(conf, 0.45f))
+		auto dets = m.detect(conf, 0.45f);
+		drop_small(dets, min_size);
+		for (const auto &d : dets)
 			printf("det %s score=%.2f box=%d,%d,%d,%d\n", labels[d.cls].c_str(), d.score,
 			       (int)d.x1, (int)d.y1, (int)d.x2, (int)d.y2);
 	}
@@ -295,24 +305,35 @@ static void usage(const char *name) {
 	        "  -m FILE  model (default /oem/usr/share/traffic_sign/signs.rknn)\n"
 	        "  -l FILE  one label per line (default labels.txt next to the default model)\n"
 	        "  -a DIR   camera tuning files (default /oem/usr/share/iqfiles)\n"
-	        "  -s WxH   camera frame size (default 640x480)\n"
+	        "  -s WxH   camera frame size (default 1440x1080)\n"
+	        "  -z N,X,Y look only at the part from X,Y on that is N times smaller than the frame,\n"
+	        "           to read signs from further away; N = 1 is the whole frame. Up to 4 times,\n"
+	        "           the frames take turns (default: two parts with N = 3, right and left of the\n"
+	        "           road). -z off is the same as -z 1,0,0\n"
+	        "  -p N     ignore signs smaller than N pixels in the model input (default 28, 0 for all)\n"
 	        "  -c CONF  score threshold (default 0.4)\n"
 	        "  -r       turn the picture by 180 degrees\n"
 	        "  -n N     stop after N frames\n"
-	        "  -d FILE  save the last model input as a PPM picture\n"
+	        "  -d FILE  save the last model input as a PPM picture; which -z part it shows depends on\n"
+	        "           the number of frames\n"
 	        "  -v       print every detection of every frame, for tuning\n"
 	        "  -b       benchmark: accept any RGB model, do not decode\n",
 	        name);
 }
 
 int main(int argc, char **argv) {
+	int end = 0; // where sscanf stopped, to refuse trailing characters
 	const char *model_path = "/oem/usr/share/traffic_sign/signs.rknn";
 	const char *label_path = "/oem/usr/share/traffic_sign/labels.txt", *dump = nullptr;
 	const char *iq_dir = "/oem/usr/share/iqfiles";
-	int cam_w = 640, cam_h = 480, max_frames = 0;
+	int cam_w = 1440, cam_h = 1080, max_frames = 0, min_size = 28;
+	struct Zoom {
+		int n, x, y; // 1/n of the width and height, from x,y on
+	};
+	std::vector<Zoom> zooms;
 	float conf = 0.4f;
 	bool rot180 = false, bench = false, verbose = false;
-	for (int c; (c = getopt(argc, argv, "m:l:a:s:c:n:d:rbv")) != -1;) {
+	for (int c; (c = getopt(argc, argv, "m:l:a:s:z:p:c:n:d:rbv")) != -1;) {
 		switch (c) {
 		case 'm': model_path = optarg; break;
 		case 'l': label_path = optarg; break;
@@ -321,6 +342,25 @@ int main(int argc, char **argv) {
 			if (sscanf(optarg, "%dx%d", &cam_w, &cam_h) != 2 || cam_w <= 0 || cam_h <= 0 ||
 			    cam_w % 2 || cam_h % 2) {
 				fprintf(stderr, "-s needs a positive, even WxH\n");
+				usage(argv[0]);
+				return 2;
+			}
+			break;
+		case 'z': {
+			Zoom z = {1, 0, 0};
+			if (strcmp(optarg, "off") &&
+			    (sscanf(optarg, "%d,%d,%d%n", &z.n, &z.x, &z.y, &end) != 3 || optarg[end] ||
+			     z.n < 1 || z.n > 8 || z.x < 0 || z.y < 0 || z.x % 2 || z.y % 2)) {
+				fprintf(stderr, "-z needs N,X,Y with N from 1 to 8 and even X,Y, or off\n");
+				usage(argv[0]);
+				return 2;
+			}
+			zooms.push_back(z);
+			break;
+		}
+		case 'p':
+			if (sscanf(optarg, "%d%n", &min_size, &end) != 1 || optarg[end] || min_size < 0) {
+				fprintf(stderr, "-p needs a number of pixels, 0 for no limit\n");
 				usage(argv[0]);
 				return 2;
 			}
@@ -341,6 +381,22 @@ int main(int argc, char **argv) {
 		default: usage(argv[0]); return 2;
 		}
 	}
+	if (zooms.empty()) // both roadsides around the horizon, overlapping for signs above the road
+		zooms = {{3, cam_w * 17 / 72 * 2, cam_h / 8 * 2}, {3, cam_w * 7 / 72 * 2, cam_h / 8 * 2}};
+	std::vector<View> views;
+	for (const Zoom &z : zooms) {
+		const View v = {z.x, z.y, cam_w / z.n / 2 * 2, cam_h / z.n / 2 * 2};
+		if (v.x + v.w > cam_w || v.y + v.h > cam_h) {
+			fprintf(stderr, "-z %d,X,Y must be within %d,%d\n", z.n, cam_w - v.w, cam_h - v.h);
+			return 2;
+		}
+		views.push_back(v);
+	}
+	const int n_views = views.size();
+	if (n_views > 4) {
+		fprintf(stderr, "-z can be given up to 4 times\n");
+		return 2;
+	}
 	setlinebuf(stdout);
 	signal(SIGINT, on_signal);
 	signal(SIGTERM, on_signal);
@@ -358,15 +414,19 @@ int main(int argc, char **argv) {
 		}
 	}
 	if (optind < argc && !bench)
-		return run_files(model, labels, conf, argv + optind, argc - optind);
+		return run_files(model, labels, conf, min_size, argv + optind, argc - optind);
 
 	Camera cam;
 	if (!cam.open(cam_w, cam_h, iq_dir))
 		return 1;
 
+	// All views have the shape of the frame, so the bars stay untouched.
 	const Letterbox lb = make_letterbox(cam_w, cam_h, model.w, model.h);
 	memset(model.in->virt_addr, 114, model.in->size);
-	SignFilter filter(model.classes, 5, 3);
+	// A distant sign shows up in one view only, so it is gone after 5 frames of that view.
+	// The window holds just enough frames to see it 3 times in one view: more frames to
+	// collect 3 hits also let more misreadings through.
+	SignFilter filter(model.classes, std::max(5, 2 * n_views + 1), 3, 5 * n_views);
 	double t_rga = 0, t_npu = 0, t_post = 0, t_start = now_ms(), t_report = t_start;
 	int frames = 0, total = 0, misses = 0;
 	int rc = 0;
@@ -383,7 +443,8 @@ int main(int argc, char **argv) {
 		}
 		misses = 0;
 		const double t0 = now_ms();
-		const bool ok = preprocess(f.stVFrame, model, lb, rot180);
+		const View &view = views[total % n_views];
+		const bool ok = preprocess(f.stVFrame, model, view, lb, rot180);
 		cam.release(&f);
 		const double t1 = now_ms();
 		if (!ok || !model.run()) {
@@ -394,11 +455,19 @@ int main(int argc, char **argv) {
 		const double t2 = now_ms();
 		if (!bench) {
 			auto dets = model.detect(conf, 0.45f);
-			map_to_frame(dets, lb, cam_w, cam_h);
+			drop_small(dets, min_size);
+			Letterbox vlb = lb;
+			vlb.scale = (float)lb.w / view.w;
+			map_to_frame(dets, vlb, view.w, view.h);
+			for (auto &d : dets) {
+				d.x1 += view.x, d.x2 += view.x;
+				d.y1 += view.y, d.y2 += view.y;
+			}
 			for (const auto &d : dets)
 				if (verbose)
-					printf("raw %d %s score=%.2f box=%d,%d,%d,%d\n", total, labels[d.cls].c_str(),
-					       d.score, (int)d.x1, (int)d.y1, (int)d.x2, (int)d.y2);
+					printf("raw %d %s score=%.2f box=%d,%d,%d,%d view=%d\n", total,
+					       labels[d.cls].c_str(), d.score, (int)d.x1, (int)d.y1, (int)d.x2,
+					       (int)d.y2, total % n_views + 1);
 			for (const auto &d : filter.update(dets))
 				printf("sign %s score=%.2f box=%d,%d,%d,%d\n", labels[d.cls].c_str(), d.score,
 				       (int)d.x1, (int)d.y1, (int)d.x2, (int)d.y2);

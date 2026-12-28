@@ -43,17 +43,22 @@ void decode_head(const YoloHead &head, float conf_threshold, std::vector<Detecti
 std::vector<Detection> nms(std::vector<Detection> dets, float iou_threshold, float margin,
                            size_t max_dets);
 
+// Drops boxes whose longer side is under `min_size` model pixels. The model still
+// finds signs that small, but mixes up those that look alike.
+void drop_small(std::vector<Detection> &dets, float min_size);
+
 void map_to_frame(std::vector<Detection> &dets, const Letterbox &lb, int src_w, int src_h);
 
 // Reports a sign once it was seen in `need` of the last `window` frames, and
-// again only after it has been absent for a whole window.
+// again only after it has been absent for `gap` frames (window <= gap <= 32).
 class SignFilter {
 public:
-	SignFilter(int classes, int window, int need);
+	SignFilter(int classes, int window, int need, int gap);
 	std::vector<Detection> update(const std::vector<Detection> &dets);
 
 private:
-	int window_, need_;
+	uint32_t window_mask_, gap_mask_;
+	int need_;
 	std::vector<uint32_t> history_;
 	std::vector<bool> active_;
 };
