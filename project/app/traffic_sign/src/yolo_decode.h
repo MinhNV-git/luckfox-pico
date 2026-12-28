@@ -47,6 +47,10 @@ std::vector<Detection> nms(std::vector<Detection> dets, float iou_threshold, flo
 // finds signs that small, but mixes up those that look alike.
 void drop_small(std::vector<Detection> &dets, float min_size);
 
+// Drops boxes that score below the minimum of their class, for classes the model
+// tends to see where there are none.
+void drop_weak(std::vector<Detection> &dets, const std::vector<float> &min_scores);
+
 void map_to_frame(std::vector<Detection> &dets, const Letterbox &lb, int src_w, int src_h);
 
 // Reports a sign once it was seen in `need` of the last `window` frames, and
@@ -63,4 +67,7 @@ private:
 	std::vector<bool> active_;
 };
 
-std::vector<std::string> load_labels(const char *path);
+// One name per line. A tab and a number after the name set the minimum score of
+// that class (0 if absent). Says on stderr what is wrong when it returns false.
+bool load_labels(const char *path, std::vector<std::string> &labels,
+                 std::vector<float> &min_scores);
