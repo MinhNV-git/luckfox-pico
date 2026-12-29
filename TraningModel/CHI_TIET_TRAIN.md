@@ -15,7 +15,7 @@
 ```text
 Bộ ảnh Roboflow (3.680 ảnh, 59 loại biển)
    |  mục 3, 4, 5 của notebook: tải, sửa nhãn, 12 loại + 3 nhãn "khác", sửa tỉ lệ ảnh,
-   |  chia train / val / test theo video
+   |  chia train / val / test theo clip
    v
 /content/signs  +  ảnh cắt theo vùng nhìn của app  +  3.000 ảnh dán thêm biển để train
    |  mục 6: train.py của YOLOv5, bắt đầu từ yolov5n.pt, nhiều nhất 150 vòng
@@ -71,7 +71,7 @@ Bản trong thư mục này là v3a. Vẫn 12 loại biển, cùng model YOLOv5n
 
 | Phần | Bản v2 | Bản v3a | Vì sao |
 |---|---|---|---|
-| Chia ảnh | Theo cách chia có sẵn, `test` gộp vào train | Chia lại theo video, `test` để riêng | Hai ảnh liền nhau của một video gần như giống hệt nhau. Nếu một ảnh để train, một ảnh để đo thì số đo cao giả |
+| Chia ảnh | Theo cách chia có sẵn, `test` gộp vào train | Chia lại theo khối clip liền số, `test` để riêng | Ảnh của một clip, và của các clip quay cùng một chỗ, có cùng một tấm biển. Nếu biển đó có ở cả train và test thì số đo cao giả |
 | Chọn `best.pt` | 666 ảnh thật và 1.200 ảnh tạo thêm | Chỉ ảnh thật (`val`, `val_view`) | Ảnh tạo thêm dễ hơn thực tế |
 | Khung hình | Cả hình | Có thêm ảnh cắt 4:3 như vùng nhìn của app | Trên board, model chỉ thấy 1/3 chiều rộng hình |
 | Cỡ biển dán | 75% rộng 12 đến 36 px | 20% rộng 16 đến 28, 55% rộng 28 đến 48, 25% rộng 48 đến 90 px | App bỏ qua biển dưới 28 px. Khi đo bằng video, v2 chỉ đúng 14 trong 30 biển cỡ 28 đến 36 px |
@@ -120,14 +120,15 @@ Bốn số sau tính theo tỉ lệ từ 0 đến 1 so với ảnh, nên đổi 
 | `fix_labels` | Đổi 4 nhãn P.123a thành P.103c | Bốn biển này thật ra là cấm ô tô rẽ trái |
 | `choose` | Lấy các loại trong `KEEP` | Báo lỗi nếu gõ sai mã biển |
 | `group_of`, `label_of`, `add_others` | Gộp biển ngoài `KEEP` vào 3 nhãn "khác" theo hình dáng | Biển vuông không nhầm với 12 loại, nên không ghi nhãn. R.122 "Dừng lại" màu đỏ, nên xếp vào `P.khac` |
-| `video_of`, `group_videos` | Đọc tên video từ tên file, ví dụ `IMG_4104-12_jpg` là ảnh 12 của `IMG_4104` | Video có quá 8% số ảnh được cắt ở chỗ số ảnh nhảy xa nhất |
-| `split_videos` | Giao cả video cho `train`, `val` hoặc `test` | Thử nhiều cách, chọn cách mà loại biển nào cũng gần đúng tỉ lệ 70/15/15 |
-| `drop_twins` | Bỏ ảnh train gần giống ảnh `val` hoặc `test` | Hai video có thể quay cùng một chỗ |
+| `video_of`, `group_videos` | Đọc tên clip từ tên file, ví dụ `IMG_4004-MOV_out0038_png` là khung 38 của clip `IMG_4004` | Clip có quá 8% số ảnh được cắt ở chỗ số khung nhảy xa nhất |
+| `clip_of`, `blocks_of` | Đọc số của clip, rồi gom khoảng 5 clip liền số thành một khối | Nhiều clip liền số quay cùng một chỗ, ví dụ `IMG_4004`, `4005`, `4006` |
+| `split_videos` | Giao cả khối cho `train`, `val` hoặc `test`. Clip cách một clip của phần khác không quá 3 số (`GUARD`) thì bị bỏ ra | Thử nhiều cách, chọn cách mà loại biển nào cũng gần đúng tỉ lệ 70/15/15 và ít phải bỏ ảnh. Hai clip cùng chỗ mà cách nhau trên 3 số thì vẫn có thể lọt |
+| `drop_twins` | Bỏ ảnh train là bản sao của ảnh `val` hoặc `test` | Chỉ bắt được cùng một ảnh lưu nhiều lần, không bắt được hai ảnh chụp cùng một chỗ |
 | `round_sign_aspect` | Đo tỉ lệ rộng/cao của biển tròn | Kết quả 0,56 cho thấy ảnh 16:9 đã bị ép thành hình vuông |
 | `copy_image` | Kéo ảnh về tỉ lệ đúng | Camera trên board nhìn biển tròn là tròn, ảnh train cũng phải vậy |
 | `build` | Ghi bộ ảnh mới vào `/content/signs` | Đánh số lại loại biển từ 0, thêm tối đa 40% ảnh không có biển cần nhận để model bớt báo nhầm |
 
-Ô `c11` in bảng số biển thật của từng loại trong ba phần, và ghi `split.csv` cho biết ảnh nào thuộc video nào và phần nào. File này có trong zip kết quả.
+Ô `c11` in bảng số biển thật của từng loại trong ba phần, và ghi `split.csv` cho biết ảnh nào thuộc clip nào và phần nào (`bo` là bị bỏ ra). File này có trong zip kết quả.
 
 ### Mục 5, ô `hard0` và `hard1`: tạo thêm ảnh
 
@@ -141,7 +142,7 @@ Bốn số sau tính theo tỉ lệ từ 0 đến 1 so với ảnh, nên đổi 
 2. Khoảng 25% số ảnh được làm tối và ngả vàng để giống ban đêm (`darken`).
 3. Chọn 1 đến 3 biển thuộc 12 loại, và 0 đến 2 biển loại khác, đã cắt từ ảnh thật. Biển phải rõ, không bị ảnh cắt mất và không chồng biển khác.
 4. Chọn cỡ theo bảng `SIZES`, rồi chọn biển đủ nét cho cỡ đó. Biển không bị phóng quá 2 lần (`pick`).
-5. Xoay tối đa 6 độ. 40% bị nghiêng để giống nhìn từ bên cạnh, một bên thấp hơn bên kia (`tilt`).
+5. Xoay tối đa 6 độ. 40% bị nghiêng để giống nhìn từ bên cạnh, một bên thấp hơn bên kia, rồi phóng lại cho cạnh dài đúng cỡ đã chọn (`tilt`).
 6. Khoảng 40% bị che từ 20 đến 40% diện tích, mép che không đều như lá cây hoặc xe (`cover`).
 7. Dán theo đúng hình của biển, tròn hoặc tam giác, để không dính nền cũ (`sign_mask`, `paste`).
 8. 35% số ảnh bị nhòe cả hình, chủ yếu theo chiều ngang, dài từ 5 đến 35% bề rộng của biển nhỏ nhất vừa dán (`shake`). Vệt nhòe nằm cân hai bên, nên khung nhãn vẫn đúng.
@@ -252,7 +253,7 @@ File giảm từ 7,1 MB còn 2,0 MB.
 | `best.pt`, `results.csv`, hai biểu đồ | Lưu lại, dùng cho lần sau |
 | `test/` | Vài ảnh PPM để thử trên board |
 | `sets/` | Sáu bộ ảnh đo có nhãn, để so các model |
-| `split.csv` | Mỗi ảnh gốc thuộc video nào, phần nào |
+| `split.csv` | Mỗi ảnh gốc thuộc clip nào, phần nào |
 
 Ví dụ một dòng `labels.txt` có điểm tối thiểu (giữa tên và số là phím Tab):
 
@@ -371,7 +372,7 @@ Nên ưu tiên các biển còn yếu: P.123b, P.103c, W.245a và P.123a.
    im.resize((im.width, round(im.height * 16 / 9))).save("anh_moi.jpg", quality=95)
    ```
 
-5. **Thêm vào bộ ảnh:** giải nén bộ ảnh đã tải, chép ảnh vào `train/images`, nhãn vào `train/labels`. Notebook tự chia ảnh theo tên file, nên đặt tên dạng `<tên chuyến>-<số>.jpg`, mỗi chuyến đi một tên, ví dụ `duong_a-0001.jpg`. Các ảnh chụp cùng một chỗ phải có cùng tên chuyến, nếu không kết quả đo sẽ cao giả.
+5. **Thêm vào bộ ảnh:** giải nén bộ ảnh đã tải, chép ảnh vào `train/images`, nhãn vào `train/labels`. Notebook tự chia ảnh theo tên file, nên đặt tên dạng `<tên chuyến>-<số>.jpg`, mỗi chuyến đi một tên bằng chữ, ví dụ `duong_a-0001.jpg`. Các ảnh chụp cùng một chỗ phải có cùng tên chuyến, nếu không kết quả đo sẽ cao giả.
 6. **Nén lại**, đưa lên Colab và ghi đường dẫn vào `ZIP_PATH`.
 
 ### 6.4. So sánh trước khi thay model cũ

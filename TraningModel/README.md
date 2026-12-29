@@ -43,7 +43,7 @@ Không ghi key vào notebook và không đưa key lên repo.
 1. Giữ 12 loại biển trong bảng dưới. Biển khác nhưng dễ nhầm được gộp vào 3 nhãn: `P.khac` (cấm khác), `W.khac` (cảnh báo khác), `R.khac` (hiệu lệnh khác). App không báo 3 nhãn này. Một phần ảnh không có biển nào được giữ làm ảnh nền.
 2. Sửa 4 nhãn sai: P.103c bị ghi thành P.123a.
 3. Kéo ảnh về đúng tỉ lệ, vì ảnh trong bộ bị ép thành hình vuông.
-4. Chia lại ảnh theo video: khoảng 70% để train, 15% `val` để chọn `best.pt`, 15% `test` chỉ để đo. Ảnh của một video luôn nằm cùng một phần.
+4. Chia lại ảnh theo clip: khoảng 70% để train, 15% `val` để chọn `best.pt`, 15% `test` chỉ để đo. Các clip liền số hay quay cùng một chỗ, nên được chia theo khối, và clip cách khối của phần khác không quá 3 số thì bị bỏ ra.
 5. Cắt ảnh thật theo vùng nhìn của app, để biển rộng khoảng 28 đến 90 px như khi chạy trên board.
 6. Tạo thêm 3.000 ảnh để train: cắt biển thật rồi dán lên ảnh đường khác. 20% số biển rộng 16 đến 28 px, 55% từ 28 đến 48 px, 25% từ 48 đến 90 px. 40% bị che một phần, 40% nhìn xiên, 25% số ảnh được làm tối như ban đêm, 35% số ảnh bị nhòe chuyển động.
 7. Tạo bốn bộ ảnh chỉ để đo từ phần `test`, mỗi bộ 400 ảnh: `far` (biển 28 đến 36 px), `hide` (bị che khoảng 1/3), `night` (ban đêm) và `blur` (nhòe).
@@ -84,7 +84,7 @@ Số biển mỗi loại trong bộ ảnh gốc, theo cách chia của bản v2.
 | `TRAIN_SIZE` | Cạnh ảnh khi train | 416 |
 | `EXPORT_SIZES` | Các cỡ xuất cho board. App dùng cỡ 416 | 416, 320 |
 | `EPOCHS`, `PATIENCE`, `BATCH` | Số vòng train nhiều nhất, dừng sớm sau bao nhiêu vòng không tốt hơn, số ảnh mỗi lượt | 150, 40, 64 |
-| `SAVE_DIR` | Nơi tự lưu tiến độ | thư mục trên Google Drive |
+| `SAVE_DIR` | Nơi tự lưu tiến độ | để trống, nghĩa là **không lưu**. Nên đặt một thư mục trên Google Drive |
 | `ZIP_PATH` | File zip bộ ảnh tự tải. Để trống thì notebook tải bằng API key | để trống |
 | `RESUME_ZIP` | File zip của một lần train dở, phải có `runs/signs/weights/last.pt`. Để trống nếu đã dùng `SAVE_DIR` | để trống |
 
@@ -97,7 +97,7 @@ Nên đặt `SAVE_DIR`, ví dụ `"/content/drive/MyDrive/traffic_sign"`. Colab 
 | 2 | Cài công cụ, tải vài GB | Có dòng `train ok` và `rknn ok` |
 | 3 | Tải dữ liệu | Nhập API key, hoặc dùng `ZIP_PATH` |
 | 4 | Xem dữ liệu | Bảng số lượng và ảnh mẫu của từng loại. Dòng `đã sửa 4 nhãn` |
-| 5 | Chia ảnh theo video, tạo thêm ảnh | Danh sách video trông đúng là tên video, không có dòng `CẢNH BÁO` nào ngoài P.123a. Khung xanh phải nằm đúng trên biển |
+| 5 | Chia ảnh theo clip, tạo thêm ảnh | Số của các clip trông đúng, clip của phần `test` cách clip train trên 3 số, không có dòng `CẢNH BÁO` nào ngoài P.123a. Khung xanh phải nằm đúng trên biển |
 | 6 | Train | Bản v2 mất khoảng 1 phút mỗi vòng trên T4. Bản v3a có nhiều ảnh hơn, ước tính 3 đến 4 giờ cho 150 vòng, chưa chạy thử. Nên đặt `SAVE_DIR` |
 | 7 | Đo độ chính xác | Xem mAP50 của từng loại biển trong bộ `test_view`, không chỉ số chung |
 | 8 | Chuyển sang file cho board | Có dòng `OK` cho mỗi cỡ |
