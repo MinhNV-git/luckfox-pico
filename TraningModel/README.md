@@ -97,7 +97,7 @@ Nên đặt `SAVE_DIR`, ví dụ `"/content/drive/MyDrive/traffic_sign"`. Colab 
 | 2 | Cài công cụ, tải vài GB | Có dòng `train ok` và `rknn ok` |
 | 3 | Tải dữ liệu | Nhập API key, hoặc dùng `ZIP_PATH` |
 | 4 | Xem dữ liệu | Bảng số lượng và ảnh mẫu của từng loại. Dòng `đã sửa 4 nhãn` |
-| 5 | Chia ảnh theo clip, tạo thêm ảnh | Số của các clip trông đúng, clip của phần `test` cách clip train trên 3 số, không có dòng `CẢNH BÁO` nào ngoài P.123a. Khung xanh phải nằm đúng trên biển |
+| 5 | Chia ảnh theo clip, tạo thêm ảnh | Số của các clip trông đúng, clip của phần `test` cách clip train trên 3 số, không có dòng `CẢNH BÁO` nào ngoài P.123a và `R.khac`. Nếu `val` hoặc `test` thiếu loại khác thì khoan train, vì `val` dùng để chọn `best.pt` và `MIN_SCORES`. Khung xanh phải nằm đúng trên biển |
 | 6 | Train | Bản v2 mất khoảng 1 phút mỗi vòng trên T4. Bản v3a có nhiều ảnh hơn, ước tính 3 đến 4 giờ cho 150 vòng, chưa chạy thử. Nên đặt `SAVE_DIR` |
 | 7 | Đo độ chính xác | Xem mAP50 của từng loại biển trong bộ `test_view`, không chỉ số chung |
 | 8 | Chuyển sang file cho board | Có dòng `OK` cho mỗi cỡ |
