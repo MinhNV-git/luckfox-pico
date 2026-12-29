@@ -111,7 +111,7 @@ void drop_small(std::vector<Detection> &dets, float min_size) {
 void drop_weak(std::vector<Detection> &dets, const std::vector<float> &min_scores) {
 	dets.erase(std::remove_if(dets.begin(), dets.end(),
 	                          [&min_scores](const Detection &d) {
-		                          return d.score < min_scores[d.cls];
+		                          return min_scores[d.cls] >= 1 || d.score < min_scores[d.cls];
 	                          }),
 	           dets.end());
 }

@@ -14,6 +14,8 @@ Muốn hiểu code lấy từ đâu, từng phần làm gì, đầu ra được 
 | `last_training/results.csv`, `results.png` | Số liệu và biểu đồ của 100 vòng train |
 | `last_training/confusion_matrix.png` | Model nhầm loại biển nào với loại nào |
 
+> **Notebook đã sang bản v3a (29/12/2026) nhưng chưa được train.** `last_training/`, file model trong app và mục "Kết quả lần train gần nhất" vẫn là của bản v2. Bản v3a khác v2 ở cách chia ảnh, cỡ biển dán, ảnh nhòe và 3 nhãn cho biển dễ nhầm, xem [Bản v3a khác bản v2 thế nào](CHI_TIET_TRAIN.md#bản-v3a-khác-bản-v2-thế-nào).
+
 Hai file app đang dùng, cũng từ lần train này, nằm trong thư mục của app:
 [signs_416.rknn](../project/app/traffic_sign/model/signs_416.rknn) và [labels.txt](../project/app/traffic_sign/model/labels.txt).
 
@@ -38,15 +40,17 @@ Không ghi key vào notebook và không đưa key lên repo.
 
 ### Notebook làm gì với dữ liệu
 
-1. Giữ 12 loại biển trong bảng dưới, và một phần ảnh không có các biển này để làm ảnh nền.
+1. Giữ 12 loại biển trong bảng dưới. Biển khác nhưng dễ nhầm được gộp vào 3 nhãn: `P.khac` (cấm khác), `W.khac` (cảnh báo khác), `R.khac` (hiệu lệnh khác). App không báo 3 nhãn này. Một phần ảnh không có biển nào được giữ làm ảnh nền.
 2. Sửa 4 nhãn sai: P.103c bị ghi thành P.123a.
 3. Kéo ảnh về đúng tỉ lệ, vì ảnh trong bộ bị ép thành hình vuông.
-4. Tạo thêm 4.000 ảnh để train: cắt biển thật rồi dán lên ảnh đường khác. Biển rộng khoảng 12 đến 36 px, 40% bị che một phần, 30% nhìn xiên, 25% số ảnh được làm tối như ban đêm.
-5. Tạo ba bộ ảnh chỉ để đo, mỗi bộ 400 ảnh: `far` (biển nhỏ), `hide` (bị che khoảng 1/3) và `night` (ban đêm).
+4. Chia lại ảnh theo video: khoảng 70% để train, 15% `val` để chọn `best.pt`, 15% `test` chỉ để đo. Ảnh của một video luôn nằm cùng một phần.
+5. Cắt ảnh thật theo vùng nhìn của app, để biển rộng khoảng 28 đến 90 px như khi chạy trên board.
+6. Tạo thêm 3.000 ảnh để train: cắt biển thật rồi dán lên ảnh đường khác. 20% số biển rộng 16 đến 28 px, 55% từ 28 đến 48 px, 25% từ 48 đến 90 px. 40% bị che một phần, 40% nhìn xiên, 25% số ảnh được làm tối như ban đêm, 35% số ảnh bị nhòe chuyển động.
+7. Tạo bốn bộ ảnh chỉ để đo từ phần `test`, mỗi bộ 400 ảnh: `far` (biển 28 đến 36 px), `hide` (bị che khoảng 1/3), `night` (ban đêm) và `blur` (nhòe).
 
-Lần train gần nhất dùng 2.472 ảnh gốc và 4.000 ảnh tạo thêm. Phần đo có 666 ảnh gốc (`val`) và 1.200 ảnh tạo thêm.
+Số biển mỗi loại trong bộ ảnh gốc, theo cách chia của bản v2. Bản v3a chia khác, mục 5 của notebook in ra bảng mới:
 
-| Mã | Tên biển | Số biển để train (ảnh gốc) | Số biển để đo (`val`) |
+| Mã | Tên biển | Số biển để train (v2) | Số biển để đo (v2) |
 |---|---|---|---|
 | P.102 | Cấm đi ngược chiều | 217 | 50 |
 | P.127 | Tốc độ tối đa cho phép (không đọc con số) | 992 | 249 |
@@ -70,15 +74,16 @@ Lần train gần nhất dùng 2.472 ảnh gốc và 4.000 ảnh tạo thêm. Ph
 
 ### 2. Sửa thiết lập (mục 1 của notebook)
 
-| Biến | Ý nghĩa | Lần gần nhất |
+| Biến | Ý nghĩa | Đang đặt trong notebook |
 |---|---|---|
 | `ADD_P123A` | Có thêm biển P.123a hay không | `True` |
 | `KEEP` | Các mã biển cần nhận. Thứ tự này cũng là thứ tự trong `labels.txt` | 12 loại ở trên |
 | `NAMES` | Tên tiếng Việt hiện trên board | |
+| `OTHERS` | Ba nhãn cho biển dễ nhầm ngoài `KEEP`. Đặt `{}` nếu không dùng | `P.khac`, `W.khac`, `R.khac` |
 | `MIN_SCORES` | Điểm tối thiểu riêng cho từng loại, xem bước 5 | `R.302a: 0.8` |
 | `TRAIN_SIZE` | Cạnh ảnh khi train | 416 |
 | `EXPORT_SIZES` | Các cỡ xuất cho board. App dùng cỡ 416 | 416, 320 |
-| `EPOCHS`, `BATCH` | Số vòng train, số ảnh mỗi lượt | 100, 64 |
+| `EPOCHS`, `PATIENCE`, `BATCH` | Số vòng train nhiều nhất, dừng sớm sau bao nhiêu vòng không tốt hơn, số ảnh mỗi lượt | 150, 40, 64 |
 | `SAVE_DIR` | Nơi tự lưu tiến độ | thư mục trên Google Drive |
 | `ZIP_PATH` | File zip bộ ảnh tự tải. Để trống thì notebook tải bằng API key | để trống |
 | `RESUME_ZIP` | File zip của một lần train dở, phải có `runs/signs/weights/last.pt`. Để trống nếu đã dùng `SAVE_DIR` | để trống |
@@ -92,9 +97,9 @@ Nên đặt `SAVE_DIR`, ví dụ `"/content/drive/MyDrive/traffic_sign"`. Colab 
 | 2 | Cài công cụ, tải vài GB | Có dòng `train ok` và `rknn ok` |
 | 3 | Tải dữ liệu | Nhập API key, hoặc dùng `ZIP_PATH` |
 | 4 | Xem dữ liệu | Bảng số lượng và ảnh mẫu của từng loại. Dòng `đã sửa 4 nhãn` |
-| 5 | Chuẩn bị và tạo thêm ảnh | Khung xanh phải nằm đúng trên biển |
-| 6 | Train | Khoảng 1 phút mỗi vòng, 100 vòng mất khoảng 1,5 giờ trên T4 |
-| 7 | Đo độ chính xác | Xem mAP50 của từng loại biển, không chỉ số chung |
+| 5 | Chia ảnh theo video, tạo thêm ảnh | Danh sách video trông đúng là tên video, không có dòng `CẢNH BÁO` nào ngoài P.123a. Khung xanh phải nằm đúng trên biển |
+| 6 | Train | Bản v2 mất khoảng 1 phút mỗi vòng trên T4. Bản v3a có nhiều ảnh hơn, ước tính 3 đến 4 giờ cho 150 vòng, chưa chạy thử. Nên đặt `SAVE_DIR` |
+| 7 | Đo độ chính xác | Xem mAP50 của từng loại biển trong bộ `test_view`, không chỉ số chung |
 | 8 | Chuyển sang file cho board | Có dòng `OK` cho mỗi cỡ |
 | 9 | Tải `traffic_sign_model.zip` | Có `SAVE_DIR` thì file cũng được chép vào đó |
 
@@ -110,7 +115,9 @@ Mở lại notebook, giữ nguyên mọi thiết lập và `SAVE_DIR`, rồi ch�
 
 App bỏ qua kết quả có điểm dưới 0,4. Loại nào hay báo nhầm thì đặt mức cao hơn trong `MIN_SCORES`.
 
-Cách chọn: chạy model trên ảnh `val`, xem điểm của các lần nhận đúng và các lần báo nhầm của loại đó, rồi chọn mức bỏ được nhiều lần nhầm mà ít mất lần đúng. Với model hiện tại, mức 0,8 của R.302a giảm báo nhầm từ 15 xuống 1. Với biển từ 28 px, là cỡ app dùng, mức này giữ 165 trong 166 lần nhận đúng. Tính mọi cỡ thì giữ 255 trong 279. Các số này đo trên board, với cả bốn bộ ảnh đo.
+Cách chọn: chạy model trên ảnh `val_view`, xem điểm của các lần nhận đúng và các lần báo nhầm của loại đó, rồi chọn mức bỏ được nhiều lần nhầm mà ít mất lần đúng. Với model v2, mức 0,8 của R.302a giảm báo nhầm từ 15 xuống 1. Với biển từ 28 px, là cỡ app dùng, mức này giữ 165 trong 166 lần nhận đúng. Tính mọi cỡ thì giữ 255 trong 279. Các số này đo trên board, với cả bốn bộ ảnh đo.
+
+Mức 1 nghĩa là app không bao giờ báo loại đó. Notebook tự ghi mức này cho `P.khac`, `W.khac` và `R.khac`.
 
 **Train model mới thì phải đo và chọn lại số này.**
 
@@ -137,7 +144,7 @@ App in ra một dòng `det` cho mỗi biển nhận được. `-p 0` để khôn
 ## Dùng lại `best.pt`
 
 **Xuất lại file cho board, không train:**
-1. Để trống `SAVE_DIR` và `RESUME_ZIP`, giữ nguyên `KEEP`, rồi chạy mục 1 đến 5.
+1. File `best.pt` hiện tại chỉ có 12 loại, nên phải dùng [notebook bản v2](https://github.com/MinhNV-git/luckfox-pico/blob/f991213/TraningModel/traffic_sign_colab.ipynb). Để trống `SAVE_DIR` và `RESUME_ZIP`, giữ nguyên `KEEP`, rồi chạy mục 1 đến 5.
 2. Đưa 4 file trong `last_training/` vào mục Files của Colab, rồi chạy ô này:
 
    ```python
@@ -151,14 +158,14 @@ App in ra một dòng `det` cho mỗi biển nhận được. `-p 0` để khôn
 
 3. Chạy tiếp từ mục 6. Bước train sẽ báo `đã train xong từ trước, bỏ qua bước train`.
 
-**Train một lần mới, bắt đầu từ model này:** đưa `best.pt` lên Colab, đặt `SAVE_DIR` mới, rồi ở mục 6 đổi `--weights yolov5n.pt` thành `--weights /content/best.pt`. Đây là lần train mới từ vòng 0, không phải chạy tiếp lần cũ. Cách này chưa được chạy thử.
+**Train một lần mới, bắt đầu từ model này:** không làm với `best.pt` của bản v2, vì số loại khác nhau và model đó có thể đã học ảnh nay nằm trong phần `test`. Khi đã có `best.pt` của bản v3a: đưa `best.pt` lên Colab, đặt `SAVE_DIR` mới, rồi ở mục 6 đổi `--weights yolov5n.pt` thành `--weights /content/best.pt`. Đây là lần train mới từ vòng 0, không phải chạy tiếp lần cũ. Cách này chưa được chạy thử.
 
 ## Thêm loại biển hoặc thêm ảnh
 
 - **Thêm loại đã có trong bộ ảnh:** thêm mã vào `KEEP` và tên vào `NAMES`. Bảng ở mục 4 của notebook liệt kê đủ 59 loại. Loại có dưới 100 biển thường nhận kém.
 - **Thêm ảnh của bạn:** gắn nhãn theo định dạng YOLOv5, thêm vào thư mục `train` của bộ ảnh đã tải, giữ đúng số thứ tự loại biển trong `data.yaml`, nén lại rồi dùng `ZIP_PATH`. Ảnh mới phải được kéo cho khớp tỉ lệ của bộ gốc, xem [cách làm](CHI_TIET_TRAIN.md#63-thêm-ảnh-mới).
 
-## Kết quả lần train gần nhất
+## Kết quả lần train gần nhất (bản v2)
 
 mAP50 ở cỡ 416, lấy từ mục 7 của notebook trên Colab, trước khi chuyển sang file cho board. Thư mục này không lưu riêng các số đó:
 

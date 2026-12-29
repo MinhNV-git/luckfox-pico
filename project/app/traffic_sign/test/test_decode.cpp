@@ -60,6 +60,11 @@ int main() {
 	drop_weak(weak, {0, .8f});
 	CHECK(weak.size() == 2 && weak[0].cls == 0 && near(weak[1].score, .8f, 1e-6f));
 
+	// a minimum of 1 means never, also for a perfect score
+	std::vector<Detection> other{{0, 1.f, 0, 0, 1, 1}, {1, 1.f, 0, 0, 1, 1}};
+	drop_weak(other, {0, 1});
+	CHECK(other.size() == 1 && other[0].cls == 0);
+
 	const char *path = "out/test_labels.txt";
 	std::vector<std::string> names;
 	std::vector<float> mins;

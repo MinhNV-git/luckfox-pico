@@ -48,7 +48,8 @@ std::vector<Detection> nms(std::vector<Detection> dets, float iou_threshold, flo
 void drop_small(std::vector<Detection> &dets, float min_size);
 
 // Drops boxes that score below the minimum of their class, for classes the model
-// tends to see where there are none.
+// tends to see where there are none. A minimum of 1 drops them all: such a class only
+// keeps other signs from being taken for a wanted one.
 void drop_weak(std::vector<Detection> &dets, const std::vector<float> &min_scores);
 
 void map_to_frame(std::vector<Detection> &dets, const Letterbox &lb, int src_w, int src_h);
@@ -68,6 +69,7 @@ private:
 };
 
 // One name per line. A tab and a number after the name set the minimum score of
-// that class (0 if absent). Says on stderr what is wrong when it returns false.
+// that class (0 if absent, 1 to never report it). Says on stderr what is wrong when it
+// returns false.
 bool load_labels(const char *path, std::vector<std::string> &labels,
                  std::vector<float> &min_scores);
