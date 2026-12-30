@@ -14,7 +14,7 @@ Muốn hiểu code lấy từ đâu, từng phần làm gì, đầu ra được 
 | `last_training/results.csv`, `results.png` | Số liệu và biểu đồ của 100 vòng train |
 | `last_training/confusion_matrix.png` | Model nhầm loại biển nào với loại nào |
 
-> **Notebook đã sang bản v3a (29/12/2026) nhưng chưa được train.** `last_training/`, file model trong app và mục "Kết quả lần train gần nhất" vẫn là của bản v2. Bản v3a khác v2 ở cách chia ảnh, cỡ biển dán, ảnh nhòe và 3 nhãn cho biển dễ nhầm, xem [Bản v3a khác bản v2 thế nào](CHI_TIET_TRAIN.md#bản-v3a-khác-bản-v2-thế-nào).
+> **Notebook đang là bản v3b (31/12/2026), chưa được train.** App vẫn dùng model v2. Bản v3a đã train ngày 30/12/2026 nhưng không tốt hơn v2 khi thử bằng video, nên không đưa vào app. `last_training/`, file model trong app và mục "Kết quả lần train gần nhất" vẫn là của bản v2. Xem [Kết quả của bản v3a](CHI_TIET_TRAIN.md#kết-quả-của-bản-v3a) và [Bản v3b khác bản v3a thế nào](CHI_TIET_TRAIN.md#bản-v3b-khác-bản-v3a-thế-nào).
 
 Hai file app đang dùng, cũng từ lần train này, nằm trong thư mục của app:
 [signs_416.rknn](../project/app/traffic_sign/model/signs_416.rknn) và [labels.txt](../project/app/traffic_sign/model/labels.txt).
@@ -44,11 +44,12 @@ Không ghi key vào notebook và không đưa key lên repo.
 2. Sửa 4 nhãn sai: P.103c bị ghi thành P.123a.
 3. Kéo ảnh về đúng tỉ lệ, vì ảnh trong bộ bị ép thành hình vuông.
 4. Chia lại ảnh theo clip: khoảng 70% để train, 15% `val` để chọn `best.pt`, 15% `test` chỉ để đo. Các clip liền số hay quay cùng một chỗ, nên được chia theo khối, và clip cách khối của phần khác không quá 3 số thì bị bỏ ra.
-5. Cắt ảnh thật theo vùng nhìn của app, để biển rộng khoảng 28 đến 90 px như khi chạy trên board.
-6. Tạo thêm 3.000 ảnh để train: cắt biển thật rồi dán lên ảnh đường khác. 20% số biển rộng 16 đến 28 px, 55% từ 28 đến 48 px, 25% từ 48 đến 90 px. 40% bị che một phần, 40% nhìn xiên, 25% số ảnh được làm tối như ban đêm, 35% số ảnh bị nhòe chuyển động.
-7. Tạo bốn bộ ảnh chỉ để đo từ phần `test`, mỗi bộ 400 ảnh: `far` (biển 28 đến 36 px), `hide` (bị che khoảng 1/3), `night` (ban đêm) và `blur` (nhòe).
+5. Xoá hình ô tô trên các ảnh P.103c để có thêm ảnh P.123a, vì hai biển này chỉ khác nhau ở chiếc ô tô.
+6. Cắt ảnh thật theo vùng nhìn của app, để biển rộng khoảng 28 đến 90 px như khi chạy trên board.
+7. Tạo thêm 3.000 ảnh để train: cắt biển thật rồi dán lên ảnh đường khác, kèm vài vật dễ bị báo nhầm như logo, số trên quảng cáo, mặt sau biển. 20% số biển rộng 16 đến 28 px, 55% từ 28 đến 48 px, 25% từ 48 đến 90 px. 40% bị che một phần, 40% nhìn xiên, 25% số ảnh được làm tối như ban đêm, 35% số ảnh bị nhòe chuyển động.
+8. Tạo bốn bộ ảnh chỉ để đo từ phần `test`, mỗi bộ 400 ảnh: `far` (biển 28 đến 36 px), `hide` (bị che khoảng 1/3), `night` (ban đêm) và `blur` (nhòe).
 
-Số biển mỗi loại trong bộ ảnh gốc, theo cách chia của bản v2. Bản v3a chia khác, mục 5 của notebook in ra bảng mới:
+Số biển mỗi loại trong bộ ảnh gốc, theo cách chia của bản v2. Từ bản v3a, ảnh được chia khác, mục 5 của notebook in ra bảng mới:
 
 | Mã | Tên biển | Số biển để train (v2) | Số biển để đo (v2) |
 |---|---|---|---|
@@ -98,7 +99,7 @@ Nên đặt `SAVE_DIR`, ví dụ `"/content/drive/MyDrive/traffic_sign"`. Colab 
 | 3 | Tải dữ liệu | Nhập API key, hoặc dùng `ZIP_PATH` |
 | 4 | Xem dữ liệu | Bảng số lượng và ảnh mẫu của từng loại. Dòng `đã sửa 4 nhãn` |
 | 5 | Chia ảnh theo clip, tạo thêm ảnh | Số của các clip trông đúng, clip của phần `test` cách clip train trên 3 số, không có dòng `CẢNH BÁO` nào ngoài P.123a và `R.khac`. Nếu `val` hoặc `test` thiếu loại khác thì khoan train, vì `val` dùng để chọn `best.pt` và `MIN_SCORES`. Khung xanh phải nằm đúng trên biển |
-| 6 | Train | Bản v2 mất khoảng 1 phút mỗi vòng trên T4. Bản v3a có nhiều ảnh hơn, ước tính 3 đến 4 giờ cho 150 vòng, chưa chạy thử. Nên đặt `SAVE_DIR` |
+| 6 | Train | Bản v3a dừng sớm ở vòng 135, tốt nhất ở vòng 95. Nên đặt `SAVE_DIR`, vì Colab miễn phí có thể ngắt trước khi xong |
 | 7 | Đo độ chính xác | Xem mAP50 của từng loại biển trong bộ `test_view`, không chỉ số chung |
 | 8 | Chuyển sang file cho board | Có dòng `OK` cho mỗi cỡ |
 | 9 | Tải `traffic_sign_model.zip` | Có `SAVE_DIR` thì file cũng được chép vào đó |
@@ -158,7 +159,7 @@ App in ra một dòng `det` cho mỗi biển nhận được. `-p 0` để khôn
 
 3. Chạy tiếp từ mục 6. Bước train sẽ báo `đã train xong từ trước, bỏ qua bước train`.
 
-**Train một lần mới, bắt đầu từ model này:** không làm với `best.pt` của bản v2, vì số loại khác nhau và model đó có thể đã học ảnh nay nằm trong phần `test`. Khi đã có `best.pt` của bản v3a: đưa `best.pt` lên Colab, đặt `SAVE_DIR` mới, rồi ở mục 6 đổi `--weights yolov5n.pt` thành `--weights /content/best.pt`. Đây là lần train mới từ vòng 0, không phải chạy tiếp lần cũ. Cách này chưa được chạy thử.
+**Train một lần mới, bắt đầu từ model này:** không làm với `best.pt` của bản v2, vì số loại khác nhau và model đó có thể đã học ảnh nay nằm trong phần `test`. Với `best.pt` của bản v3a: đưa `best.pt` lên Colab, đặt `SAVE_DIR` mới, rồi ở mục 6 đổi `--weights yolov5n.pt` thành `--weights /content/best.pt`. Đây là lần train mới từ vòng 0, không phải chạy tiếp lần cũ. Cách này chưa được chạy thử.
 
 ## Thêm loại biển hoặc thêm ảnh
 

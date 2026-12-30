@@ -67,7 +67,7 @@ Notebook cố định phiên bản của YOLOv5 (theo mã commit), của rknn-to
 
 #### Bản v3a khác bản v2 thế nào
 
-Bản trong thư mục này là v3a. Vẫn 12 loại biển, cùng model YOLOv5n và cỡ ảnh 416. Bản này **chưa được train**, nên chưa biết tốt hơn v2 bao nhiêu.
+Vẫn 12 loại biển, cùng model YOLOv5n và cỡ ảnh 416. Bản v3b giữ mọi thay đổi trong bảng này.
 
 | Phần | Bản v2 | Bản v3a | Vì sao |
 |---|---|---|---|
@@ -81,6 +81,33 @@ Bản trong thư mục này là v3a. Vẫn 12 loại biển, cùng model YOLOv5n
 | `WEAK` (dán gấp đôi) | 4 loại | Thêm P.123a, P.103c, P.124a, P.131a | Các loại này kém nhất khi thử |
 | P.123a, P.123b tự vẽ | Một kiểu mũi tên | Mỗi hình một kiểu hơi khác | Bộ ảnh chỉ có vài biển P.123a |
 | Số vòng | 100, dừng sớm sau 25 | Nhiều nhất 150, dừng sớm sau 40 | Có nhiều loại ảnh khác nhau hơn |
+
+#### Kết quả của bản v3a
+
+Train ngày 30/12/2026, dừng sớm ở vòng 135, `best.pt` là vòng 95. Trên bộ `test_view`: P 0,93, R 0,84. Không so số này với v2, vì v2 có thể đã học một phần các ảnh đó.
+
+So bằng 10 đoạn video cam hành trình (khoảng 43 phút, 183 biển thuộc 12 loại), cùng bộ lọc của app:
+
+| | Bản v2 | Bản v3a |
+|---|---|---|
+| Đúng | 131 | 127 |
+| Đúng, biển 28 đến 36 px | 14 trong 30 | 13 trong 30 |
+| Gọi sai tên hoặc báo khi không có biển | 23 | 24 |
+
+Bản v3a không tốt hơn, nên app vẫn dùng v2. Lỗi rõ nhất là gọi P.123a thành P.103c, 4 lần. Phần lớn P.123a để train là hình vẽ, còn P.103c toàn là ảnh thật. Model học được kiểu ảnh thay vì chiếc ô tô: khi thử với P.103c **vẽ có ô tô**, v3a gọi 34 trong 42 hình là P.123a.
+
+#### Bản v3b khác bản v3a thế nào
+
+Bản trong thư mục này là v3b. Phần tạo ảnh đã chạy thử trên bộ ảnh thật, **chưa train**.
+
+| Phần | Bản v3a | Bản v3b | Vì sao |
+|---|---|---|---|
+| P.123a để train | 9 biển thật, còn lại là hình vẽ | Thêm 55 biển, từ 48 ảnh P.103c thật đã xoá ô tô | Hai ảnh giống hệt nhau trừ chiếc ô tô, nên model phải nhìn vào ô tô |
+| Hình vẽ | P.123a, P.123b | Thêm P.103c | Để hình vẽ không còn là dấu hiệu của P.123a |
+| P.103c khi dán | Như loại khác | Rộng từ 24 px, không bị che | Không thấy ô tô thì không khác gì P.123a |
+| Vật không phải biển | Cờ đỏ, đuôi xe | Thêm logo tròn, số trên quảng cáo, mặt sau biển, đèn giao thông, mũ bảo hiểm | Đây là những thứ v2 và v3a báo nhầm trong video |
+
+Phần `val` có 10 và `test` có 3 ảnh P.123a, đều là ảnh P.103c đã xoá ô tô. Số đo của P.123a vì vậy chỉ để tham khảo, cần thử thêm bằng video.
 
 Tên ô là phần sau `scrollTo=` trong link Colab. Ví dụ `scrollTo=c15` là ô đo độ chính xác ở mục 7.
 
@@ -125,6 +152,7 @@ Bốn số sau tính theo tỉ lệ từ 0 đến 1 so với ảnh, nên đổi 
 | `split_videos` | Giao cả khối cho `train`, `val` hoặc `test`. Clip cách một clip của phần khác không quá 3 số (`GUARD`) thì bị bỏ ra | Thử nhiều cách, chọn cách mà loại biển nào cũng gần đúng tỉ lệ 70/15/15 và ít phải bỏ ảnh. Hai clip cùng chỗ mà cách nhau trên 3 số thì vẫn có thể lọt |
 | `drop_twins` | Bỏ ảnh train là bản sao của ảnh `val` hoặc `test` | Chỉ bắt được cùng một ảnh lưu nhiều lần, không bắt được hai ảnh chụp cùng một chỗ |
 | `round_sign_aspect` | Đo tỉ lệ rộng/cao của biển tròn | Kết quả 0,56 cho thấy ảnh 16:9 đã bị ép thành hình vuông |
+| `rub_out_car`, `add_twins` | Xoá ô tô trên ảnh P.103c rồi ghi nhãn P.123a, ảnh mới nằm cùng phần với ảnh gốc | Có thêm P.123a từ ảnh thật. Biển bị che hoặc quá mờ thì bỏ qua |
 | `copy_image` | Kéo ảnh về tỉ lệ đúng | Camera trên board nhìn biển tròn là tròn, ảnh train cũng phải vậy |
 | `build` | Ghi bộ ảnh mới vào `/content/signs` | Đánh số lại loại biển từ 0, thêm tối đa 40% ảnh không có biển cần nhận để model bớt báo nhầm |
 
@@ -148,7 +176,7 @@ Bốn số sau tính theo tỉ lệ từ 0 đến 1 so với ảnh, nên đổi 
 8. 35% số ảnh bị nhòe cả hình, chủ yếu theo chiều ngang, dài từ 5 đến 35% bề rộng của biển nhỏ nhất vừa dán (`shake`). Vệt nhòe nằm cân hai bên, nên khung nhãn vẫn đúng.
 9. Thêm nhiễu cho ảnh tối và khoảng 30% ảnh ngày (`grain`), rồi ghi nhãn.
 
-Biển vuông, cờ đỏ và đuôi xe **không ghi nhãn** (`decoy`), để model học rằng đó không phải biển cần nhận. Bộ ảnh chỉ có vài biển P.123a, nên code vẽ thêm P.123a và P.123b (`draw_turn`).
+Biển vuông và 0 đến 2 vật vẽ thêm mỗi ảnh (`decoy`, `draw_decoy`) **không ghi nhãn**, để model học rằng đó không phải biển cần nhận. `DECOYS` ghi loại vật và mức hay gặp. Bộ ảnh có ít P.123a, P.123b và P.103c, nên code vẽ thêm ba loại này (`draw_turn`).
 
 Hai điểm giữ cho việc đo đúng:
 - Biển và nền của các bộ đo chỉ lấy từ phần `test`, không lấy từ phần train.
@@ -322,7 +350,7 @@ Chọn theo tình huống:
 | Đã train xong, muốn train thêm vòng | 6.2 Lần train mới từ `best.pt` |
 | Có thêm ảnh, giữ nguyên các loại biển | 6.2 hoặc 5A, rồi so sánh |
 | Thêm, bớt hoặc đổi thứ tự loại biển | 5A |
-| Từ bản v2 sang bản v3a | 5A |
+| Từ bản v2 hoặc v3a sang bản v3b | 5A |
 
 ### 6.1. Chạy tiếp lần bị ngắt
 
@@ -337,7 +365,7 @@ Model hiện tại được train theo cách này: dừng sau 28 vòng, rồi ch
 
 ### 6.2. Lần train mới từ `best.pt`
 
-**Không dùng `best.pt` của bản v2 cho notebook v3a.** Bản v2 chỉ có 12 loại, và có thể đã học những ảnh nay nằm trong phần `test`, nên số đo sẽ cao giả. Chỉ dùng `best.pt` được train bằng chính cách chia ảnh này.
+**Không dùng `best.pt` của bản v2 cho notebook này.** Bản v2 chỉ có 12 loại, và có thể đã học những ảnh nay nằm trong phần `test`, nên số đo sẽ cao giả. Chỉ dùng `best.pt` được train bằng chính cách chia ảnh này.
 
 1. Đưa `last_training/best.pt` lên Colab, thành `/content/best.pt`.
 2. Đặt `SAVE_DIR` là thư mục mới, để `RESUME_ZIP` trống. Nếu máy Colab đó đã có `/content/runs/signs`, xóa thư mục này. Nếu không, mục 6 bỏ qua bước train và bạn nhận lại model cũ.
@@ -377,7 +405,7 @@ Nên ưu tiên các biển còn yếu: P.123b, P.103c, W.245a và P.123a.
 
 ### 6.4. So sánh trước khi thay model cũ
 
-1. Đo cả hai model trên **cùng một** bộ ảnh `test_view`. Riêng model v2 có thể đã học một phần các ảnh này, nên để so v2 với v3a thì dùng video và bài thử trên board. Số trong `results.csv` của hai lần train với dữ liệu khác nhau thì không so được.
+1. Đo cả hai model trên **cùng một** bộ ảnh `test_view`. Riêng model v2 có thể đã học một phần các ảnh này, nên để so v2 với v3a hoặc v3b thì dùng video và bài thử trên board. Số trong `results.csv` của hai lần train với dữ liệu khác nhau thì không so được.
 2. Xem từng loại biển, không chỉ số chung. Model mới có thể khá hơn ở biển nhỏ nhưng kém đi ở một loại khác.
 3. Đếm cả số lần báo nhầm, không chỉ số lần nhận đúng.
 4. Đo lại bằng file `.rknn` trên board, vì đổi sang 8 bit làm điểm thay đổi.
