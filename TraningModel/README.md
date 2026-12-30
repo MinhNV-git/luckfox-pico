@@ -42,7 +42,7 @@ Không ghi key vào notebook và không đưa key lên repo.
 
 1. Giữ 12 loại biển trong bảng dưới. Biển khác nhưng dễ nhầm được gộp vào 3 nhãn: `P.khac` (cấm khác), `W.khac` (cảnh báo khác), `R.khac` (hiệu lệnh khác). App không báo 3 nhãn này. Một phần ảnh không có biển nào được giữ làm ảnh nền.
 2. Sửa 4 nhãn sai: P.103c bị ghi thành P.123a.
-3. Kéo ảnh về đúng tỉ lệ, vì ảnh trong bộ bị ép thành hình vuông.
+3. Kéo ảnh về đúng tỉ lệ, vì ảnh trong bộ bị ép thành hình vuông. Nhóm 181 ảnh tên `image_...` bị ép theo tỉ lệ khác nên bị bỏ ra.
 4. Chia lại ảnh theo clip: khoảng 70% để train, 15% `val` để chọn `best.pt`, 15% `test` chỉ để đo. Các clip liền số hay quay cùng một chỗ, nên được chia theo khối, và clip cách khối của phần khác không quá 3 số thì bị bỏ ra.
 5. Xoá hình ô tô trên các ảnh P.103c để có thêm ảnh P.123a, vì hai biển này chỉ khác nhau ở chiếc ô tô.
 6. Cắt ảnh thật theo vùng nhìn của app, để biển rộng khoảng 28 đến 90 px như khi chạy trên board.

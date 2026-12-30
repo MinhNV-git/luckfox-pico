@@ -96,18 +96,22 @@ So bằng 10 đoạn video cam hành trình (khoảng 43 phút, 183 biển thu�
 
 Bản v3a không tốt hơn, nên app vẫn dùng v2. Lỗi rõ nhất là gọi P.123a thành P.103c, 4 lần. Phần lớn P.123a để train là hình vẽ, còn P.103c toàn là ảnh thật. Model học được kiểu ảnh thay vì chiếc ô tô: khi thử với P.103c **vẽ có ô tô**, v3a gọi 34 trong 42 hình là P.123a.
 
+Bộ `val` của v3a cũng có lỗi: 181 trong 534 ảnh (nhóm `image_...`) bị kéo sai tỉ lệ, biển tròn thành hình bầu dục dẹt. `val` và `val_view` dùng để chọn `best.pt` và để dừng sớm, nên vòng được chọn có thể chưa phải vòng tốt nhất. Chưa đo lỗi này làm v3a kém đi bao nhiêu.
+
 #### Bản v3b khác bản v3a thế nào
 
 Bản trong thư mục này là v3b. Phần tạo ảnh đã chạy thử trên bộ ảnh thật, **chưa train**.
 
 | Phần | Bản v3a | Bản v3b | Vì sao |
 |---|---|---|---|
-| P.123a để train | 9 biển thật, còn lại là hình vẽ | Thêm 55 biển, từ 48 ảnh P.103c thật đã xoá ô tô | Hai ảnh giống hệt nhau trừ chiếc ô tô, nên model phải nhìn vào ô tô |
+| Ảnh méo kiểu khác | Có, gần hết nằm trong `val` | Bỏ nhóm `image_...` (181 ảnh) | Kéo theo tỉ lệ chung thì biển tròn thành bầu dục dẹt |
+| Chia ảnh | Theo clip | Vẫn theo clip, nhưng chia lại sau khi bỏ nhóm trên | Vì vậy **không so số `test_view` của v3b với v3a** |
+| P.123a để train | 9 biển thật, còn lại là hình vẽ | Thêm 50 biển, từ 43 ảnh P.103c thật đã xoá ô tô | Hai ảnh giống hệt nhau trừ chiếc ô tô, nên model phải nhìn vào ô tô |
 | Hình vẽ | P.123a, P.123b | Thêm P.103c | Để hình vẽ không còn là dấu hiệu của P.123a |
 | P.103c khi dán | Như loại khác | Rộng từ 24 px, không bị che | Không thấy ô tô thì không khác gì P.123a |
 | Vật không phải biển | Cờ đỏ, đuôi xe | Thêm logo tròn, số trên quảng cáo, mặt sau biển, đèn giao thông, mũ bảo hiểm | Đây là những thứ v2 và v3a báo nhầm trong video |
 
-Phần `val` có 10 và `test` có 3 ảnh P.123a, đều là ảnh P.103c đã xoá ô tô. Số đo của P.123a vì vậy chỉ để tham khảo, cần thử thêm bằng video.
+Phần `val` có 10 và `test` có 4 biển P.123a, đều là ảnh P.103c đã xoá ô tô. Số đo của P.123a vì vậy chỉ để tham khảo, cần thử thêm bằng video. P.103c không bị che ngay cả trong bộ `hide`, nên số `hide` của loại này không cho biết khả năng nhận biển bị che. Phần `val` không có P.123b.
 
 Tên ô là phần sau `scrollTo=` trong link Colab. Ví dụ `scrollTo=c15` là ô đo độ chính xác ở mục 7.
 
@@ -152,6 +156,7 @@ Bốn số sau tính theo tỉ lệ từ 0 đến 1 so với ảnh, nên đổi 
 | `split_videos` | Giao cả khối cho `train`, `val` hoặc `test`. Clip cách một clip của phần khác không quá 3 số (`GUARD`) thì bị bỏ ra | Thử nhiều cách, chọn cách mà loại biển nào cũng gần đúng tỉ lệ 70/15/15 và ít phải bỏ ảnh. Hai clip cùng chỗ mà cách nhau trên 3 số thì vẫn có thể lọt |
 | `drop_twins` | Bỏ ảnh train là bản sao của ảnh `val` hoặc `test` | Chỉ bắt được cùng một ảnh lưu nhiều lần, không bắt được hai ảnh chụp cùng một chỗ |
 | `round_sign_aspect` | Đo tỉ lệ rộng/cao của biển tròn | Kết quả 0,56 cho thấy ảnh 16:9 đã bị ép thành hình vuông |
+| `drop_odd_shapes` | Bỏ clip có biển tròn méo khác tỉ lệ chung quá 1,8 lần | Nhóm `image_...` có tỉ lệ khoảng 1,6, một phần gần 1,0. Kéo theo 0,56 thì biển bị dẹt |
 | `rub_out_car`, `add_twins` | Xoá ô tô trên ảnh P.103c rồi ghi nhãn P.123a, ảnh mới nằm cùng phần với ảnh gốc | Có thêm P.123a từ ảnh thật. Biển bị che hoặc quá mờ thì bỏ qua |
 | `copy_image` | Kéo ảnh về tỉ lệ đúng | Camera trên board nhìn biển tròn là tròn, ảnh train cũng phải vậy |
 | `build` | Ghi bộ ảnh mới vào `/content/signs` | Đánh số lại loại biển từ 0, thêm tối đa 40% ảnh không có biển cần nhận để model bớt báo nhầm |
@@ -392,7 +397,7 @@ Nên ưu tiên các biển còn yếu: P.123b, P.103c, W.245a và P.123a.
 
 2. **Gắn nhãn** bằng công cụ xuất được định dạng YOLOv5, ví dụ Roboflow. Khoanh sát mép biển, và khoanh **mọi** biển có trong ảnh, cả loại ngoài 12 loại, với đúng mã của nó. Notebook tự gộp chúng vào nhãn "khác". Biển bị bỏ sót sẽ dạy model rằng đó không phải biển.
 3. **Khớp số loại:** số trong file nhãn phải theo `data.yaml` của bộ ảnh Roboflow (59 loại), không phải theo `labels.txt` (15 nhãn).
-4. **Khớp tỉ lệ:** notebook coi mọi ảnh đều bị ép như bộ gốc. Vì vậy phải kéo chiều cao của ảnh mới lên 16/9 lần trước khi thêm vào. Nhãn giữ nguyên:
+4. **Khớp tỉ lệ:** notebook coi mọi ảnh đều bị ép như bộ gốc, và bỏ clip có biển tròn méo khác hẳn. Vì vậy phải kéo chiều cao của ảnh mới lên 16/9 lần trước khi thêm vào. Nhãn giữ nguyên:
 
    ```python
    from PIL import Image
