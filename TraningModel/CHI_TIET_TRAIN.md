@@ -237,7 +237,7 @@ R.302a Hướng phải đi vòng chướng ngại vật	0.8
 
 Code nằm ở [main.cpp](../project/app/traffic_sign/src/main.cpp) và [yolo_decode.cpp](../project/app/traffic_sign/src/yolo_decode.cpp).
 
-1. **Lấy hình:** camera cho hình 1440 × 1080. App lần lượt xem hai vùng ở hai bên đường, mỗi vùng bằng 1/3 chiều rộng và 1/3 chiều cao.
+1. **Lấy hình:** camera cho hình 1440 × 1080. App lần lượt xem bốn vùng cạnh nhau, đủ bề ngang của hình, mỗi vùng bằng 1/3 chiều rộng và 1/3 chiều cao. Mỗi hình chỉ xem một vùng, nên thêm vùng không làm NPU chạy lâu hơn.
 2. **Chuẩn bị ảnh:** phần cứng RGA cắt vùng, đổi màu, thu về 416 × 416 có viền xám.
 3. **Chạy NPU:** khoảng 24 ms mỗi hình.
 4. **Giải mã** (`decode_head`): đổi số 8 bit về số thực bằng `(q - zp) × scale`, rồi tính khung:
@@ -257,7 +257,7 @@ Code nằm ở [main.cpp](../project/app/traffic_sign/src/main.cpp) và [yolo_de
    - Bỏ kết quả có điểm dưới 0,4.
    - Bỏ biển có cạnh dài dưới 28 px trong ảnh model (`drop_small`).
    - Bỏ kết quả dưới điểm tối thiểu riêng của loại (`drop_weak`).
-6. **Lọc theo thời gian** (`SignFilter`): biển phải xuất hiện ít nhất 3 lần trong 5 hình gần nhất. Biển đã báo thì không báo lại cho đến khi vắng mặt 10 hình.
+6. **Lọc theo thời gian** (`SignFilter`): biển phải xuất hiện ít nhất 3 lần trong 9 hình gần nhất. Biển đã báo thì không báo lại cho đến khi vắng mặt 20 hình. Hai số 9 và 20 là khi xem bốn vùng, ít vùng hơn thì nhỏ hơn.
 7. **In kết quả:** `sign <mã và tên> score=<điểm> box=<vị trí trong hình camera>`.
 
 App tự đếm số loại từ model và so với `labels.txt`. Nếu hai số khác nhau, app báo lỗi và dừng. Nếu cùng số lượng nhưng sai thứ tự thì app **không biết được**, và sẽ gọi sai tên biển. Vì vậy luôn chép hai file của cùng một lần train.

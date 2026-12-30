@@ -311,8 +311,8 @@ static void usage(const char *name) {
 	        "  -s WxH   camera frame size (default 1440x1080)\n"
 	        "  -z N,X,Y look only at the part from X,Y on that is N times smaller than the frame,\n"
 	        "           to read signs from further away; N = 1 is the whole frame. Up to 4 times,\n"
-	        "           the frames take turns (default: two parts with N = 3, right and left of the\n"
-	        "           road). -z off is the same as -z 1,0,0\n"
+	        "           the frames take turns (default: four parts with N = 3, side by side, for the\n"
+	        "           whole width around the horizon). -z off is the same as -z 1,0,0\n"
 	        "  -p N     ignore signs smaller than N pixels in the model input (default 28, 0 for all)\n"
 	        "  -c CONF  score threshold (default 0.4)\n"
 	        "  -r       turn the picture by 180 degrees\n"
@@ -384,8 +384,12 @@ int main(int argc, char **argv) {
 		default: usage(argv[0]); return 2;
 		}
 	}
-	if (zooms.empty()) // both roadsides around the horizon, overlapping for signs above the road
-		zooms = {{3, cam_w * 17 / 72 * 2, cam_h / 8 * 2}, {3, cam_w * 7 / 72 * 2, cam_h / 8 * 2}};
+	if (zooms.empty()) // the whole width around the horizon; each part overlaps the next one, and
+	                   // the order leaves a frame between most neighbours
+		zooms = {{3, 0, cam_h / 8 * 2},
+		         {3, cam_w * 17 / 72 * 2, cam_h / 8 * 2},
+		         {3, cam_w * 7 / 72 * 2, cam_h / 8 * 2},
+		         {3, cam_w / 3 * 2, cam_h / 8 * 2}};
 	std::vector<View> views;
 	for (const Zoom &z : zooms) {
 		const View v = {z.x, z.y, cam_w / z.n / 2 * 2, cam_h / z.n / 2 * 2};
