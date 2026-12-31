@@ -108,6 +108,15 @@ Các tham số train là mặc định của YOLOv5 ([hyp.scratch-low.yaml](http
 - `fliplr: 0`: không lật ngang ảnh, vì lật thì biển cấm rẽ trái thành cấm rẽ phải.
 - `--noautoanchor`: app trên board dùng bộ anchor mặc định.
 
+### Chạy trên Kaggle thay cho Colab
+
+Dùng khi Colab hết lượt GPU. Cùng một notebook, tự nhận ra Kaggle.
+
+1. Đăng nhập [Kaggle](https://www.kaggle.com), xác minh số điện thoại trong **Settings**. Kaggle cần bước này mới cho dùng GPU và mạng.
+2. Tạo dataset riêng tư từ file zip của bộ ảnh (xem "Cách 2: tự tải"). Kaggle tự giải nén, nên không cần `ZIP_PATH` và không cần API key.
+3. Tạo notebook, chọn **File → Import Notebook**, đưa file `traffic_sign_colab.ipynb` lên. Gắn dataset ở bước 2 bằng **Add Input**. Trong **Settings**, chọn **Accelerator → GPU T4** và bật **Internet**.
+4. Bấm **Save Version → Save & Run All**. Kaggle chạy nền, có thể đóng trình duyệt. Chạy xong, file `traffic_sign_model.zip` nằm trong mục **Output**.
+
 ### 4. Khi bị ngắt giữa chừng
 
 Mở lại notebook, giữ nguyên mọi thiết lập và `SAVE_DIR`, rồi chạy lại từ đầu. Bước train tự chạy tiếp từ vòng đã lưu. Nếu thiết lập khác lần trước, notebook sẽ dừng và báo chỗ khác. Muốn train mới thì đổi sang `SAVE_DIR` khác.
