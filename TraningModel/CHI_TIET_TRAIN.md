@@ -100,7 +100,7 @@ Bộ `val` của v3a cũng có lỗi: 181 trong 534 ảnh (nhóm `image_...`) b�
 
 #### Bản v3b khác bản v3a thế nào
 
-Bản trong thư mục này là v3b. Phần tạo ảnh đã chạy thử trên bộ ảnh thật, **chưa train**.
+Bản trong thư mục này là v3b.
 
 | Phần | Bản v3a | Bản v3b | Vì sao |
 |---|---|---|---|
@@ -112,6 +112,23 @@ Bản trong thư mục này là v3b. Phần tạo ảnh đã chạy thử trên 
 | Vật không phải biển | Cờ đỏ, đuôi xe | Thêm logo tròn, số trên quảng cáo, mặt sau biển, đèn giao thông, mũ bảo hiểm | Đây là những thứ v2 và v3a báo nhầm trong video |
 
 Phần `val` có 10 và `test` có 4 biển P.123a, đều là ảnh P.103c đã xoá ô tô. Số đo của P.123a vì vậy chỉ để tham khảo, cần thử thêm bằng video. P.103c không bị che ngay cả trong bộ `hide`, nên số `hide` của loại này không cho biết khả năng nhận biển bị che. Phần `val` không có P.123b.
+
+#### Kết quả của bản v3b
+
+Train ngày 31/12/2026 trên Kaggle, dừng sớm ở vòng 138, `best.pt` là vòng 98. Trên bộ `test_view`: P 0,94, R 0,85. Yếu nhất là P.124a (R 0,61) và W.245a (R 0,73).
+
+So bằng 10 đoạn video như bản v3a, nhưng theo cách khác. Model chạy trên mọi vùng nhìn, rồi bộ lọc của app được mô phỏng ở 25 khung hình mỗi giây. Vì vậy số của v2 ở đây hơi khác bảng của v3a. "Báo sai" gồm gọi sai tên và báo khi không có biển, mọi lần đều đã xem ảnh.
+
+| | Bản v2 | Bản v3b |
+|---|---|---|
+| 2 vùng nhìn, đúng | 128 | 127 |
+| 2 vùng nhìn, báo sai | 15 | 16 |
+| 4 vùng nhìn, đúng | 158 | 157 đến 158 |
+| 4 vùng nhìn, báo sai | 14 đến 20 | 23 đến 24 |
+
+Khoảng "đến" là do kết quả đổi theo vùng nhìn được xem đầu tiên.
+
+Bản v3b không tốt hơn, nên app vẫn dùng v2. v3b không còn gọi P.123a thành P.103c, nhưng có lỗi mới: gọi P.117 (giới hạn chiều cao, "3,7 m") thành P.127, gọi P.124c (cấm rẽ trái và quay đầu) thành P.123a hoặc P.124a, và báo logo tròn trên phố thành P.127 hoặc P.130.
 
 Tên ô là phần sau `scrollTo=` trong link Colab. Ví dụ `scrollTo=c15` là ô đo độ chính xác ở mục 7.
 

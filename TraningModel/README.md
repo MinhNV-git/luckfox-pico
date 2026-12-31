@@ -14,7 +14,7 @@ Muốn hiểu code lấy từ đâu, từng phần làm gì, đầu ra được 
 | `last_training/results.csv`, `results.png` | Số liệu và biểu đồ của 100 vòng train |
 | `last_training/confusion_matrix.png` | Model nhầm loại biển nào với loại nào |
 
-> **Notebook đang là bản v3b (31/12/2026), chưa được train.** App vẫn dùng model v2. Bản v3a đã train ngày 30/12/2026 nhưng không tốt hơn v2 khi thử bằng video, nên không đưa vào app. `last_training/`, file model trong app và mục "Kết quả lần train gần nhất" vẫn là của bản v2. Xem [Kết quả của bản v3a](CHI_TIET_TRAIN.md#kết-quả-của-bản-v3a) và [Bản v3b khác bản v3a thế nào](CHI_TIET_TRAIN.md#bản-v3b-khác-bản-v3a-thế-nào).
+> **Notebook đang là bản v3b. App vẫn dùng model v2.** Bản v3a (train ngày 30/12/2026) và bản v3b (train ngày 31/12/2026) đều không tốt hơn v2 khi thử bằng video, nên không đưa vào app. `last_training/`, file model trong app và mục "Kết quả lần train gần nhất" vẫn là của bản v2. Xem [Kết quả của bản v3a](CHI_TIET_TRAIN.md#kết-quả-của-bản-v3a), [Kết quả của bản v3b](CHI_TIET_TRAIN.md#kết-quả-của-bản-v3b) và [Bản v3b khác bản v3a thế nào](CHI_TIET_TRAIN.md#bản-v3b-khác-bản-v3a-thế-nào).
 
 Hai file app đang dùng, cũng từ lần train này, nằm trong thư mục của app:
 [signs_416.rknn](../project/app/traffic_sign/model/signs_416.rknn) và [labels.txt](../project/app/traffic_sign/model/labels.txt).
@@ -99,7 +99,7 @@ Nên đặt `SAVE_DIR`, ví dụ `"/content/drive/MyDrive/traffic_sign"`. Colab 
 | 3 | Tải dữ liệu | Nhập API key, hoặc dùng `ZIP_PATH` |
 | 4 | Xem dữ liệu | Bảng số lượng và ảnh mẫu của từng loại. Dòng `đã sửa 4 nhãn` |
 | 5 | Chia ảnh theo clip, tạo thêm ảnh | Số của các clip trông đúng, clip của phần `test` cách clip train trên 3 số, không có dòng `CẢNH BÁO` nào ngoài P.123a và `R.khac`. Nếu `val` hoặc `test` thiếu loại khác thì khoan train, vì `val` dùng để chọn `best.pt` và `MIN_SCORES`. Khung xanh phải nằm đúng trên biển |
-| 6 | Train | Bản v3a dừng sớm ở vòng 135, tốt nhất ở vòng 95. Nên đặt `SAVE_DIR`, vì Colab miễn phí có thể ngắt trước khi xong |
+| 6 | Train | Bản v3b dừng sớm ở vòng 138, tốt nhất ở vòng 98, mất 1 giờ 19 phút trên Kaggle T4. Nên đặt `SAVE_DIR`, vì Colab miễn phí có thể ngắt trước khi xong |
 | 7 | Đo độ chính xác | Xem mAP50 của từng loại biển trong bộ `test_view`, không chỉ số chung |
 | 8 | Chuyển sang file cho board | Có dòng `OK` cho mỗi cỡ |
 | 9 | Tải `traffic_sign_model.zip` | Có `SAVE_DIR` thì file cũng được chép vào đó |
@@ -117,7 +117,7 @@ Dùng khi Colab hết lượt GPU. Cùng một notebook, tự nhận ra Kaggle.
 3. Tạo notebook, chọn **File → Import Notebook**, đưa file `traffic_sign_colab.ipynb` lên. Gắn dataset ở bước 2 bằng **Add Input**. Trong **Settings**, chọn **Accelerator → GPU T4** và bật **Internet**.
 4. Bấm **Save Version → Save & Run All**. Kaggle chạy nền, có thể đóng trình duyệt. Chạy xong, file `traffic_sign_model.zip` nằm trong mục **Output**.
 
-Trên Kaggle chưa hỗ trợ train tiếp: mỗi lần **Save & Run All** bắt đầu với `/kaggle/working` trống, nên sẽ train lại từ vòng 0. Nếu lỗi sau khi train, `best.pt` có thể vẫn nằm trong **Output** của lần chạy đó, ở `traffic_sign/weights/`. Tải nó về trước khi chạy lại.
+Trên Kaggle chưa hỗ trợ train tiếp: mỗi lần **Save & Run All** mất khoảng 1 giờ 40 phút và bắt đầu với `/kaggle/working` trống, nên sẽ train lại từ vòng 0. Nếu lỗi sau khi train, `best.pt` có thể vẫn nằm trong **Output** của lần chạy đó, ở `traffic_sign/weights/`. Tải nó về trước khi chạy lại.
 
 ### 4. Khi bị ngắt giữa chừng
 
