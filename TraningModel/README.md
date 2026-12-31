@@ -85,7 +85,7 @@ Số biển mỗi loại trong bộ ảnh gốc, theo cách chia của bản v2.
 | `TRAIN_SIZE` | Cạnh ảnh khi train | 416 |
 | `EXPORT_SIZES` | Các cỡ xuất cho board. App dùng cỡ 416 | 416, 320 |
 | `EPOCHS`, `PATIENCE`, `BATCH` | Số vòng train nhiều nhất, dừng sớm sau bao nhiêu vòng không tốt hơn, số ảnh mỗi lượt | 150, 40, 64 |
-| `SAVE_DIR` | Nơi tự lưu tiến độ | để trống, nghĩa là **không lưu**. Nên đặt một thư mục trên Google Drive |
+| `SAVE_DIR` | Nơi tự lưu tiến độ | để trống, nghĩa là **không lưu** (riêng Kaggle thì tự lưu vào `/kaggle/working/traffic_sign`). Nên đặt một thư mục trên Google Drive |
 | `ZIP_PATH` | File zip bộ ảnh tự tải. Để trống thì notebook tải bằng API key | để trống |
 | `RESUME_ZIP` | File zip của một lần train dở, phải có `runs/signs/weights/last.pt`. Để trống nếu đã dùng `SAVE_DIR` | để trống |
 
@@ -117,9 +117,11 @@ Dùng khi Colab hết lượt GPU. Cùng một notebook, tự nhận ra Kaggle.
 3. Tạo notebook, chọn **File → Import Notebook**, đưa file `traffic_sign_colab.ipynb` lên. Gắn dataset ở bước 2 bằng **Add Input**. Trong **Settings**, chọn **Accelerator → GPU T4** và bật **Internet**.
 4. Bấm **Save Version → Save & Run All**. Kaggle chạy nền, có thể đóng trình duyệt. Chạy xong, file `traffic_sign_model.zip` nằm trong mục **Output**.
 
+Trên Kaggle chưa hỗ trợ train tiếp: mỗi lần **Save & Run All** bắt đầu với `/kaggle/working` trống, nên sẽ train lại từ vòng 0. Nếu lỗi sau khi train, `best.pt` có thể vẫn nằm trong **Output** của lần chạy đó, ở `traffic_sign/weights/`. Tải nó về trước khi chạy lại.
+
 ### 4. Khi bị ngắt giữa chừng
 
-Mở lại notebook, giữ nguyên mọi thiết lập và `SAVE_DIR`, rồi chạy lại từ đầu. Bước train tự chạy tiếp từ vòng đã lưu. Nếu thiết lập khác lần trước, notebook sẽ dừng và báo chỗ khác. Muốn train mới thì đổi sang `SAVE_DIR` khác.
+Trên Colab, mở lại notebook, giữ nguyên mọi thiết lập và `SAVE_DIR`, rồi chạy lại từ đầu. Bước train tự chạy tiếp từ vòng đã lưu. Nếu thiết lập khác lần trước, notebook sẽ dừng và báo chỗ khác. Muốn train mới thì đổi sang `SAVE_DIR` khác.
 
 ### 5. Chọn điểm tối thiểu
 
