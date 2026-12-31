@@ -84,7 +84,7 @@ Vẫn 12 loại biển, cùng model YOLOv5n và cỡ ảnh 416. Bản v3b giữ 
 
 #### Kết quả của bản v3a
 
-Train ngày 30/12/2026, dừng sớm ở vòng 135, `best.pt` là vòng 95. Trên bộ `test_view`: P 0,93, R 0,84. Không so số này với v2, vì v2 có thể đã học một phần các ảnh đó.
+Train ngày 30/12/2026, dừng sớm ở vòng 136, `best.pt` là vòng 96. Trên bộ `test_view`: P 0,93, R 0,84. Không so số này với v2, vì v2 có thể đã học một phần các ảnh đó.
 
 So bằng 10 đoạn video cam hành trình (khoảng 43 phút, 183 biển thuộc 12 loại), cùng bộ lọc của app:
 
@@ -128,7 +128,9 @@ So bằng 10 đoạn video như bản v3a, nhưng theo cách khác. Model chạy
 
 Khoảng "đến" là do kết quả đổi theo vùng nhìn được xem đầu tiên.
 
-Bản v3b không tốt hơn, nên app vẫn dùng v2. v3b không còn gọi P.123a thành P.103c, nhưng có lỗi mới: gọi P.117 (giới hạn chiều cao, "3,7 m") thành P.127, gọi P.124c (cấm rẽ trái và quay đầu) thành P.123a hoặc P.124a, và báo logo tròn trên phố thành P.127 hoặc P.130.
+Bản v3b không tốt hơn, nên app vẫn dùng v2. v3b không còn gọi P.123a thành P.103c, nhưng có lỗi mới là gọi P.124c (cấm rẽ trái và quay đầu) thành P.123a. Hai lỗi khác v2 cũng có, nhưng v3b mắc nhiều hơn: gọi P.117 (giới hạn chiều cao, "3,7 m") thành P.127, và báo logo tròn trên phố thành P.127 hoặc P.130.
+
+Lúc phát đoạn `halong_haiphong` cho v3b, trình duyệt bỏ 750 khung hình, với v2 là 87. So sánh ở đoạn này có thể hơi thiệt cho v3b.
 
 Tên ô là phần sau `scrollTo=` trong link Colab. Ví dụ `scrollTo=c15` là ô đo độ chính xác ở mục 7.
 

@@ -10,11 +10,11 @@ Muốn hiểu code lấy từ đâu, từng phần làm gì, đầu ra được 
 |---|---|
 | `CHI_TIET_TRAIN.md` | Giải thích chi tiết code, đầu ra và cách train tiếp |
 | `traffic_sign_colab.ipynb` | Toàn bộ code train: tải dữ liệu, tạo thêm ảnh, train, đo, chuyển sang file cho board |
-| `last_training/best.pt` | Model của lần train gần nhất (28/12/2026), dùng để xuất lại hoặc làm điểm bắt đầu cho lần train sau, xem mục "Dùng lại `best.pt`" |
+| `last_training/best.pt` | Model v2 đang dùng trong app (train ngày 28/12/2026), dùng để xuất lại hoặc làm điểm bắt đầu cho lần train sau, xem mục "Dùng lại `best.pt`" |
 | `last_training/results.csv`, `results.png` | Số liệu và biểu đồ của 100 vòng train |
 | `last_training/confusion_matrix.png` | Model nhầm loại biển nào với loại nào |
 
-> **Notebook đang là bản v3b. App vẫn dùng model v2.** Bản v3a (train ngày 30/12/2026) và bản v3b (train ngày 31/12/2026) đều không tốt hơn v2 khi thử bằng video, nên không đưa vào app. `last_training/`, file model trong app và mục "Kết quả lần train gần nhất" vẫn là của bản v2. Xem [Kết quả của bản v3a](CHI_TIET_TRAIN.md#kết-quả-của-bản-v3a), [Kết quả của bản v3b](CHI_TIET_TRAIN.md#kết-quả-của-bản-v3b) và [Bản v3b khác bản v3a thế nào](CHI_TIET_TRAIN.md#bản-v3b-khác-bản-v3a-thế-nào).
+> **Notebook đang là bản v3b. App vẫn dùng model v2.** Bản v3a (train ngày 30/12/2026) và bản v3b (train ngày 31/12/2026) đều không tốt hơn v2 khi thử bằng video, nên không đưa vào app. `last_training/`, file model trong app và mục "Kết quả của model v2 đang dùng" vẫn là của bản v2. Xem [Kết quả của bản v3a](CHI_TIET_TRAIN.md#kết-quả-của-bản-v3a), [Kết quả của bản v3b](CHI_TIET_TRAIN.md#kết-quả-của-bản-v3b) và [Bản v3b khác bản v3a thế nào](CHI_TIET_TRAIN.md#bản-v3b-khác-bản-v3a-thế-nào).
 
 Hai file app đang dùng, cũng từ lần train này, nằm trong thư mục của app:
 [signs_416.rknn](../project/app/traffic_sign/model/signs_416.rknn) và [labels.txt](../project/app/traffic_sign/model/labels.txt).
@@ -98,7 +98,7 @@ Nên đặt `SAVE_DIR`, ví dụ `"/content/drive/MyDrive/traffic_sign"`. Colab 
 | 2 | Cài công cụ, tải vài GB | Có dòng `train ok` và `rknn ok` |
 | 3 | Tải dữ liệu | Nhập API key, hoặc dùng `ZIP_PATH` |
 | 4 | Xem dữ liệu | Bảng số lượng và ảnh mẫu của từng loại. Dòng `đã sửa 4 nhãn` |
-| 5 | Chia ảnh theo clip, tạo thêm ảnh | Số của các clip trông đúng, clip của phần `test` cách clip train trên 3 số, không có dòng `CẢNH BÁO` nào ngoài P.123a và `R.khac`. Nếu `val` hoặc `test` thiếu loại khác thì khoan train, vì `val` dùng để chọn `best.pt` và `MIN_SCORES`. Khung xanh phải nằm đúng trên biển |
+| 5 | Chia ảnh theo clip, tạo thêm ảnh | Số của các clip trông đúng, clip của phần `test` cách clip train trên 3 số, không có dòng `CẢNH BÁO` nào ngoài P.123a, P.123b và `R.khac` (với bản v3b, `val` luôn thiếu P.123b). Nếu `val` hoặc `test` thiếu loại khác thì khoan train, vì `val` dùng để chọn `best.pt` và `MIN_SCORES`. Khung xanh phải nằm đúng trên biển |
 | 6 | Train | Bản v3b dừng sớm ở vòng 138, tốt nhất ở vòng 98, mất 1 giờ 19 phút trên Kaggle T4. Nên đặt `SAVE_DIR`, vì Colab miễn phí có thể ngắt trước khi xong |
 | 7 | Đo độ chính xác | Xem mAP50 của từng loại biển trong bộ `test_view`, không chỉ số chung |
 | 8 | Chuyển sang file cho board | Có dòng `OK` cho mỗi cỡ |
@@ -177,7 +177,7 @@ App in ra một dòng `det` cho mỗi biển nhận được. `-p 0` để khôn
 - **Thêm loại đã có trong bộ ảnh:** thêm mã vào `KEEP` và tên vào `NAMES`. Bảng ở mục 4 của notebook liệt kê đủ 59 loại. Loại có dưới 100 biển thường nhận kém.
 - **Thêm ảnh của bạn:** gắn nhãn theo định dạng YOLOv5, thêm vào thư mục `train` của bộ ảnh đã tải, giữ đúng số thứ tự loại biển trong `data.yaml`, nén lại rồi dùng `ZIP_PATH`. Ảnh mới phải được kéo cho khớp tỉ lệ của bộ gốc, xem [cách làm](CHI_TIET_TRAIN.md#63-thêm-ảnh-mới).
 
-## Kết quả lần train gần nhất (bản v2)
+## Kết quả của model v2 đang dùng
 
 mAP50 ở cỡ 416, lấy từ mục 7 của notebook trên Colab, trước khi chuyển sang file cho board. Thư mục này không lưu riêng các số đó:
 
